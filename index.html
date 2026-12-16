@@ -350,7 +350,7 @@ function vEj(){
   const w = S.semana, dd = diaData(S.dia), bl = bloquesDe(dd);
   const chips = bl.map((b, k) => { const comp = b.ejercicios.every(e => reg(e, w).hecho);
     return `<button onclick="irBloque(${k})" style="width:34px;height:34px;border-radius:17px;border:1.5px solid ${k === S.bloque ? 'var(--txt)' : comp ? 'var(--acc)' : '#3A4046'};background:${k === S.bloque ? 'var(--txt)' : comp ? 'var(--acc)' : 'transparent'};color:${k === S.bloque || comp ? 'var(--bg)' : 'var(--sub)'};font:700 13px 'Space Grotesk'">${b.letra}</button>`; }).join('');
-  const paginas = bl.map((b, k) => `<div class="pager" data-k="${k}" style="flex:0 0 100%;height:100%;overflow-y:auto;scroll-snap-type:y mandatory;scroll-snap-align:start">${b.ejercicios.map((e, p) => pagEj(e, b, p, k, bl)).join('')}</div>`).join('');
+  const paginas = bl.map((b, k) => `<div class="pager" data-k="${k}" style="flex:0 0 100%;height:100%;overflow-y:auto;scroll-snap-type:y proximity;scroll-snap-align:start">${b.ejercicios.map((e, p) => pagEj(e, b, p, k, bl)).join('')}</div>`).join('');
   return `<div style="padding:14px 16px 10px;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line)">
       <button onclick="ir('hoy')" aria-label="Volver" style="width:44px;height:44px;border-radius:22px;border:0;background:var(--card);color:var(--txt);display:flex;align-items:center;justify-content:center">${I.back}</button>
       <div style="flex:1"><div style="font:700 18px 'Space Grotesk'">Bloque ${esc(bl[S.bloque].letra)}</div><div id="posEj" style="font-size:12px;color:var(--sub)">Día ${dd.n} · semana ${w}</div></div>
@@ -393,7 +393,7 @@ function pagEj(e, b, p, k, bl){
   const ultimo = p === b.ejercicios.length - 1;
   const sig = !ultimo ? `${I.down}Deslizá para ver ${esc(b.ejercicios[p + 1].cod)} · ${esc(b.ejercicios[p + 1].nombre)}`
     : (k < bl.length - 1 ? `${I.right}Deslizá al costado: bloque ${esc(bl[k + 1].letra)}` : 'Último ejercicio del día');
-  return `<div data-ej="${esc(e.fila)}" style="height:100%;scroll-snap-align:start;padding:14px 16px 14px;display:flex;flex-direction:column;gap:12px;overflow:hidden">
+  return `<div data-ej="${esc(e.fila)}" style="scroll-snap-align:start;scroll-margin-top:0;padding:16px 16px 18px;display:flex;flex-direction:column;gap:12px;border-bottom:1px solid var(--line)">
     <div style="display:flex;gap:12px;align-items:center">
       <button onclick="${e.video ? `S.video=${esc(JSON.stringify(e.video))};render()` : `toast('Este ejercicio todavía no tiene video')`}" aria-label="Ver video" style="position:relative;width:120px;height:72px;flex-shrink:0;border-radius:12px;border:0;background:#23282D;padding:0">
         <span style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:36px;height:36px;border-radius:18px;background:${e.video ? 'var(--acc)' : '#3A4046'};color:var(--bg);display:flex;align-items:center;justify-content:center">${I.play}</span>
@@ -409,7 +409,7 @@ function pagEj(e, b, p, k, bl){
     ${e.obs ? `<div style="font-size:13px;color:var(--soft);line-height:1.4">${esc(e.obs)}</div>` : ''}
     ${met ? `<div style="background:var(--metbg);border-radius:14px;padding:12px 14px"><div style="font-size:13px;font-weight:700;color:var(--met)">${esc(met)}</div><div style="font-size:13px;line-height:1.4;color:#DDD6F7;margin-top:4px">${esc(MET_INFO[met.toUpperCase()] || '')}</div></div>` : ''}
     ${registro}
-    <button onclick="tildarEj(${idx})" style="margin-top:auto;flex-shrink:0;min-height:56px;border-radius:16px;border:2px solid ${g.hecho ? 'var(--acc)' : '#3A4046'};background:${g.hecho ? 'var(--acc)' : 'transparent'};color:${g.hecho ? 'var(--bg)' : 'var(--txt)'};font:700 16px 'Space Grotesk';display:flex;align-items:center;justify-content:center;gap:8px"><span style="stroke:currentColor;display:flex">${I.check.replace('fill="none"', 'fill="none" stroke="currentColor"')}</span>${g.hecho ? 'Hecho' : ser ? 'Hice todas las series' : 'Hecho como se sugiere'}</button>
+    <button onclick="tildarEj(${idx})" style="flex-shrink:0;min-height:56px;border-radius:16px;border:2px solid ${g.hecho ? 'var(--acc)' : '#3A4046'};background:${g.hecho ? 'var(--acc)' : 'transparent'};color:${g.hecho ? 'var(--bg)' : 'var(--txt)'};font:700 16px 'Space Grotesk';display:flex;align-items:center;justify-content:center;gap:8px"><span style="stroke:currentColor;display:flex">${I.check.replace('fill="none"', 'fill="none" stroke="currentColor"')}</span>${g.hecho ? 'Hecho' : ser ? 'Hice todas las series' : 'Hecho como se sugiere'}</button>
     ${rec ? `<div class="rec">${I.trophy}${esc(rec)}</div>` : ''}
     <div class="pista" style="margin-top:auto">${sig}</div>
   </div>`;
