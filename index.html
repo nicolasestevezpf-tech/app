@@ -2,16 +2,22 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Mi entrenamiento</title>
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Mi entreno">
 <meta name="theme-color" content="#0F1113">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#0F1113;--card:#1A1D21;--card2:#15181B;--line:#23272B;--line2:#2B3035;--txt:#F2F4F5;--sub:#A3ABB2;--soft:#C9CFD4;--mute:#7C858C;--acc:#C8F25A;--met:#CDBEFF;--metbg:#221E33;--gold:#FFD27A;--goldbg:#2E2814;--fire:#FFB35C;--firebg:#33261A}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font-family:Inter,system-ui,sans-serif;overscroll-behavior:none}
+html,body{margin:0;height:100%;height:100dvh;overflow:hidden;-webkit-text-size-adjust:100%;background:var(--bg);color:var(--txt);font-family:Inter,system-ui,sans-serif;overscroll-behavior:none}
 button,input{font-family:inherit}
 button{cursor:pointer}
-.app{max-width:480px;margin:0 auto;height:100%;display:flex;flex-direction:column;position:relative;overflow:hidden}
+.app{max-width:480px;margin:0 auto;height:100%;height:100dvh;padding-top:env(safe-area-inset-top);display:flex;flex-direction:column;position:relative;overflow:hidden}
 .scroll{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch}
 .h1{font-family:'Space Grotesk',sans-serif;font-weight:700;margin:0}
 .lbl{font-size:12px;font-weight:600;letter-spacing:1px;text-transform:uppercase;color:var(--sub)}
@@ -403,7 +409,7 @@ function pagEj(e, b, p, k, bl){
     ${e.obs ? `<div style="font-size:13px;color:var(--soft);line-height:1.4">${esc(e.obs)}</div>` : ''}
     ${met ? `<div style="background:var(--metbg);border-radius:14px;padding:12px 14px"><div style="font-size:13px;font-weight:700;color:var(--met)">${esc(met)}</div><div style="font-size:13px;line-height:1.4;color:#DDD6F7;margin-top:4px">${esc(MET_INFO[met.toUpperCase()] || '')}</div></div>` : ''}
     ${registro}
-    <button onclick="tildarEj(${idx})" style="min-height:56px;border-radius:16px;border:2px solid ${g.hecho ? 'var(--acc)' : '#3A4046'};background:${g.hecho ? 'var(--acc)' : 'transparent'};color:${g.hecho ? 'var(--bg)' : 'var(--txt)'};font:700 16px 'Space Grotesk';display:flex;align-items:center;justify-content:center;gap:8px"><span style="stroke:currentColor;display:flex">${I.check.replace('fill="none"', 'fill="none" stroke="currentColor"')}</span>${g.hecho ? 'Hecho' : ser ? 'Hice todas las series' : 'Hecho como se sugiere'}</button>
+    <button onclick="tildarEj(${idx})" style="margin-top:auto;flex-shrink:0;min-height:56px;border-radius:16px;border:2px solid ${g.hecho ? 'var(--acc)' : '#3A4046'};background:${g.hecho ? 'var(--acc)' : 'transparent'};color:${g.hecho ? 'var(--bg)' : 'var(--txt)'};font:700 16px 'Space Grotesk';display:flex;align-items:center;justify-content:center;gap:8px"><span style="stroke:currentColor;display:flex">${I.check.replace('fill="none"', 'fill="none" stroke="currentColor"')}</span>${g.hecho ? 'Hecho' : ser ? 'Hice todas las series' : 'Hecho como se sugiere'}</button>
     ${rec ? `<div class="rec">${I.trophy}${esc(rec)}</div>` : ''}
     <div class="pista" style="margin-top:auto">${sig}</div>
   </div>`;
