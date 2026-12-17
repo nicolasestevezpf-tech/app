@@ -48,11 +48,15 @@ textarea.nota{width:100%;min-height:70px;border-radius:12px;border:1px solid var
 .btnp{width:100%;height:54px;border-radius:16px;border:0;background:var(--acc);color:var(--bg);font:700 16px 'Space Grotesk',sans-serif}
 .cargando{flex:1;display:flex;align-items:center;justify-content:center;color:var(--sub)}
 a{color:inherit}
+.red{position:fixed;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top) + 6px) 14px 6px;background:#3A2E12;color:#F5C451;font-size:12.5px;font-weight:600;text-align:center;z-index:30;display:none}
+.red.show{display:block}
+.conred .app{padding-top:calc(env(safe-area-inset-top) + 46px) !important}
 </style>
 </head>
 <body>
 <div class="app" id="app"><div class="cargando">Cargando tu entrenamiento…</div></div>
 <div class="toast" id="toast"></div>
+<div class="red" id="red"></div>
 <script>
 const Q = new URLSearchParams(location.search);
 const TOKEN = (Q.get('c') || '').trim();
@@ -105,12 +109,12 @@ const reps1 = r => { const m = String(r || '').match(/\d+/); return m ? parseInt
 function toast(html){ const t = $('#toast'); t.innerHTML = html; t.classList.add('show'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('show'), 2600); }
 // ---------- conexión con Google (sin servidor propio) ----------
 // Lee el plan publicado (hoja con link de lectura) por JSONP
-function cargarDatos(){
+function cargarDatos(espera){
   return new Promise((ok, mal) => {
     if (!TOKEN || !DATA) return mal(new Error('Falta tu código de acceso. Pedile el link a Nico.'));
     const cb = 'cb' + Date.now(), s = document.createElement('script');
     const fin = () => { clearTimeout(to); delete window[cb]; s.remove(); };
-    const to = setTimeout(() => { fin(); mal(new Error('No se pudo conectar. Revisá tu internet y volvé a abrir el link.')); }, 20000);
+    const to = setTimeout(() => { fin(); mal(new Error('No se pudo conectar. Revisá tu internet y volvé a abrir el link.')); }, espera || 20000);
     window[cb] = r => {
       fin();
       try {
@@ -124,30 +128,66 @@ function cargarDatos(){
     document.head.appendChild(s);
   });
 }
-// Cola local: lo que el alumno cargó y todavía no figura en los datos publicados
+// Cola local: lo que el alumno cargó. Cada envío tiene un id único y se borra de la
+// cola SOLO cuando el backend confirma que lo procesó (D.listos). Si no llega la
+// confirmación, se reenvía (el backend ignora los repetidos).
+const KPLAN = 'plan_' + TOKEN;
+const ESPERA_GUARDAR = 3000;     // agrupa varios cambios del mismo ejercicio en un solo envío
+const REENVIAR_TRAS = 4 * 60000; // sin confirmación después de 4 min → se reenvía
 function pend(){ try { return JSON.parse(localStorage.getItem(KPEND) || '[]'); } catch (e) { return []; } }
-function setPend(a){ try { localStorage.setItem(KPEND, JSON.stringify(a.slice(-300))); } catch (e) {} }
+function setPend(a){
+  // nunca se descartan los que no se mandaron; si hay demasiados, se van los ya enviados más viejos
+  while (a.length > 300) { const k = a.findIndex(p => p.enviadoEn); if (k < 0) break; a.splice(k, 1); }
+  try { localStorage.setItem(KPEND, JSON.stringify(a)); } catch (e) {}
+}
+function cambiarItem(id, fn){ const a = pend(), x = a.find(z => z.id === id); if (x) { fn(x); setPend(a); } }
+const nuevoId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const claveDe = (tipo, d) => tipo + '|' + d.semana + '|' + d.dia + '|' + (d.fila || '');
+// Cola de la versión anterior (sin id): se pasa al formato nuevo
+(function(){ const a = pend(); if (!a.some(p => !p.id)) return;
+  a.forEach(p => { if (p.id) return; p.datos.id = p.id = nuevoId(); p.clave = claveDe(p.tipo, p.datos); p.enviadoEn = 0; p.salir = 0; delete p.enviado; });
+  setPend(a); })();
 function postear(p){
   const b = new URLSearchParams();
   b.append(FORM_IDS[0], TOKEN); b.append(FORM_IDS[1], p.tipo); b.append(FORM_IDS[2], JSON.stringify(p.datos));
-  return fetch(FORM_POST, { method: 'POST', mode: 'no-cors', body: b });
+  return fetch(FORM_POST, { method: 'POST', mode: 'no-cors', body: b, keepalive: true });
 }
-function enviar(tipo, datos){
-  datos.t = Date.now();
-  const p = { tipo, datos, enviado: false }, a = pend(); a.push(p); setPend(a);
-  return postear(p).then(() => { const b = pend(); const x = b.find(z => z.datos.t === datos.t && z.tipo === tipo); if (x) x.enviado = true; setPend(b); })
-    .catch(() => toast('Sin conexión: lo guardamos y se manda solo cuando vuelvas a abrir la app.'));
+function enviar(tipo, datos, urgente){
+  S.toco = true;
+  datos.t = Date.now(); datos.id = nuevoId();
+  const a = pend(), clave = claveDe(tipo, datos);
+  // si ya hay uno del mismo ejercicio esperando para salir, se reemplaza (un solo envío)
+  const k = a.findIndex(p => !p.enviadoEn && p.clave === clave);
+  const item = { id: datos.id, tipo, clave, datos, enviadoEn: 0, salir: Date.now() + (urgente ? 0 : ESPERA_GUARDAR) };
+  if (k >= 0) a[k] = item; else a.push(item);
+  setPend(a);
+  clearTimeout(enviar.h);
+  enviar.h = setTimeout(mandarCola, urgente ? 0 : ESPERA_GUARDAR + 50);
+  estadoRed();
 }
-function reintentar(){
-  const a = pend(); let cambio = false;
-  a.filter(p => !p.enviado).forEach(p => postear(p).then(() => { p.enviado = true; cambio = true; setPend(a); }).catch(() => {}));
+let mandando = false;
+function mandarCola(todo){
+  if (mandando) return; mandando = true;
+  const ahora = Date.now();
+  const listos = pend().filter(p => (!p.enviadoEn && (todo || p.salir <= ahora)) || (p.enviadoEn && ahora - p.enviadoEn > REENVIAR_TRAS));
+  Promise.all(listos.map(p => postear(p).then(() => { cambiarItem(p.id, x => x.enviadoEn = Date.now()); return true; }, () => false)))
+    .then(r => { mandando = false; if (r.includes(false)) estadoRed(true); else estadoRed(); });
+}
+// Saca de la cola lo que el backend ya procesó
+function podarCola(d){
+  const a = pend();
+  let b;
+  if (Array.isArray(d.listos)) {
+    const ok = new Set(d.listos);
+    // los viejos sin id (versión anterior) se descartan con la regla vieja
+    b = a.filter(p => p.id ? !ok.has(p.id) : !(p.enviado && p.datos.t < (Number(d.actualizado) || 0) - 60000));
+  } else b = a.filter(p => !(p.enviadoEn && p.datos.t < (Number(d.actualizado) || 0) - 60000));
+  if (b.length !== a.length) setPend(b);
+  return b;
 }
 function aplicarPendientes(){
-  const corte = Number(D.actualizado) || 0;
-  // lo que ya fue procesado (publicado después) se descarta
-  const a = pend().filter(p => !(p.enviado && p.datos.t < corte - 60000));
-  setPend(a);
-  a.forEach(p => {
+  const a = podarCola(D);
+  a.slice().sort((x, y) => x.datos.t - y.datos.t).forEach(p => {
     const x = p.datos, dd = D.dias.find(z => z.n === Number(x.dia));
     if (!dd) return;
     if (p.tipo === 'terminar') { dd.hechos[x.semana - 1] = true; return; }
@@ -156,8 +196,39 @@ function aplicarPendientes(){
     const prev = e.registro[x.semana];
     if (prev && prev._t && prev._t > x.t) return;
     e.registro[x.semana] = { hecho: !!x.hecho, peso: x.peso, reps: x.reps, series: x.series, pc: !!x.pc, estado: x.estado || '', comentario: x.comentario || '', porSerie: !!(x.series && x.series.length), _t: x.t };
+    const pr = x.hecho && !x.pc ? Math.max(...[num(x.peso)].concat((x.series || []).filter(z => z.hecha).map(z => num(z.peso))).filter(v => v != null)) : null;
+    e.reales[x.semana - 1] = x.hecho && !x.pc ? (isFinite(pr) ? pr : (e.reales[x.semana - 1] || num(x.sugerido))) : null;
   });
 }
+// Cartel de conexión arriba
+function estadoRed(fallo){
+  const el = $('#red'); if (!el) return;
+  const sinMandar = pend().filter(p => !p.enviadoEn).length;
+  const off = !navigator.onLine || fallo || S.desdeCache;
+  if (off) {
+    el.textContent = (S.desdeCache ? 'Sin señal: estás viendo tu plan guardado. ' : 'Sin señal. ') + (sinMandar ? 'Tenés ' + sinMandar + (sinMandar === 1 ? ' carga' : ' cargas') + ' por mandar: se mandan solas cuando vuelva la conexión.' : 'Lo que cargues se manda solo cuando vuelva la conexión.');
+    el.classList.add('show'); document.body.classList.add('conred');
+  } else { el.classList.remove('show'); document.body.classList.remove('conred'); }
+}
+// Revisión en segundo plano: confirma envíos y guarda el plan para usar sin señal
+function revisar(){
+  if (document.hidden) return;
+  mandarCola();
+  const espera = pend().some(p => p.enviadoEn);
+  if (!espera && !S.desdeCache) return;
+  cargarDatos(15000).then(d => {
+    try { localStorage.setItem(KPLAN, JSON.stringify(d)); } catch (e) {}
+    podarCola(d);
+    if (S.desdeCache && !S.toco) { iniciar(d, false); return; }
+    S.desdeCache = false; estadoRed();
+  }).catch(() => {});
+}
+window.addEventListener('online', () => { estadoRed(); mandarCola(true); revisar(); });
+window.addEventListener('offline', () => estadoRed());
+document.addEventListener('visibilitychange', () => { if (document.hidden) mandarCola(true); else revisar(); });
+window.addEventListener('pagehide', () => mandarCola(true));
+setInterval(revisar, 60000);
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 
 // ---------- lógica de entrenamiento ----------
 function diaData(d){ return D.dias.find(x => x.n === d) || D.dias[0]; }
@@ -229,14 +300,14 @@ function bloquesDe(dd){
 // ---------- guardar ----------
 function guardar(e, w, d){
   const g = reg(e, w);
-  if (g.hecho) { const p = pesoUsado(e, w); if (p != null) e.reales[w - 1] = p; }
+  if (g.hecho && !g.pc) { const p = pesoUsado(e, w); e.reales[w - 1] = p != null ? p : null; } else e.reales[w - 1] = null;
   return enviar('guardar', { semana: w, dia: d, fila: e.fila, hecho: !!g.hecho, peso: g.pc ? '' : (g.peso == null ? '' : g.peso), reps: g.reps == null ? '' : g.reps, series: g.series || null, sugerido: sugerido(e, w).txt, pc: !!g.pc, estado: g.estado || '', comentario: g.comentario || '' });
 }
 function marcar(e, valor){
   const w = S.semana, d = S.dia, g = reg(e, w);
   g.hecho = valor;
   if (valor) g.estado = '';
-  if (valor && g.series) g.series.forEach(s => s.hecha = true);
+  if (g.series) g.series.forEach(s => s.hecha = !!valor);
   guardar(e, w, d);
   const r = valor ? recordDe(e, w) : '';
   if (r) toast(I.trophy + esc(r));
@@ -348,7 +419,7 @@ function terminarDia(){
   const dd = diaData(S.dia), w = S.semana;
   dd.hechos[w - 1] = true; render();
   toast(I.medal + '¡Día ' + dd.n + ' completo! Bien ahí.');
-  enviar('terminar', { semana: w, dia: dd.n });
+  enviar('terminar', { semana: w, dia: dd.n }, true);
 }
 
 // ---------- ejercicio a ejercicio ----------
@@ -504,6 +575,7 @@ function tildarSerie(i, si){
   const e = diaData(S.dia).ejercicios[i], g = reg(e, S.semana);
   g.series[si].hecha = !g.series[si].hecha;
   if (g.series.every(s => s.hecha)) { tildarEj(i, true); return; }
+  if (g.hecho) g.hecho = false;
   guardar(e, S.semana, S.dia); guardarScroll(); render();
 }
 function tildarEj(i, forzar){
@@ -588,20 +660,37 @@ function render(){
   else if (S.vista === 'ej') { app.innerHTML = vEj(); montarEj(); }
   else app.innerHTML = vProgreso();
 }
+function iniciar(d, desdeCache){
+  D = d; S.desdeCache = desdeCache;
+  aplicarPendientes();
+  D.dias.forEach(dd => dd.ejercicios.forEach(e => Object.entries(e.registro || {}).forEach(([wk, r]) => { if (r.series && r.series.length && !porSeries(e, +wk)) r.porSerie = true; if (r.peso === 'PC') { r.pc = true; r.peso = ''; } })));
+  // semana actual: la primera con días sin hacer
+  let w = D.semanas;
+  for (let s = 1; s <= D.semanas; s++) if (D.dias.some(x => !x.hechos[s - 1])) { w = s; break; }
+  S.semana = w;
+  const pd = D.dias.find(x => !x.hechos[w - 1]);
+  S.dia = pd ? pd.n : 1;
+  render(); estadoRed(); mandarCola(true);
+}
+function planGuardado(){ try { return JSON.parse(localStorage.getItem(KPLAN) || 'null'); } catch (e) { return null; } }
 function arrancar(){
+  const cache = planGuardado();
+  let listo = false;
+  // si en 6 s no responde Google y hay un plan guardado, se usa ese
+  const t = cache ? setTimeout(() => { if (!listo) { listo = true; iniciar(cache, true); } }, 6000) : null;
   cargarDatos().then(d => {
-    D = d;
-    aplicarPendientes();
-    D.dias.forEach(dd => dd.ejercicios.forEach(e => Object.entries(e.registro || {}).forEach(([wk, r]) => { if (r.series && r.series.length && !porSeries(e, +wk)) r.porSerie = true; if (r.peso === 'PC') { r.pc = true; r.peso = ''; } })));
-    reintentar();
-    // semana actual: la primera con días sin hacer
-    let w = D.semanas;
-    for (let s = 1; s <= D.semanas; s++) if (D.dias.some(x => !x.hechos[s - 1])) { w = s; break; }
-    S.semana = w;
-    const pend = D.dias.find(x => !x.hechos[w - 1]);
-    S.dia = pend ? pend.n : 1;
-    render();
-  }).catch(err => { $('#app').innerHTML = `<div class="vacio"><h1 class="h1" style="font-size:22px;color:var(--txt);margin-bottom:8px">No pudimos abrir tu plan</h1>${esc(err.message || err)}</div>`; });
+    clearTimeout(t);
+    try { localStorage.setItem(KPLAN, JSON.stringify(d)); } catch (e) {}
+    if (!listo) { listo = true; iniciar(d, false); }
+    else if (!S.toco) iniciar(d, false);
+    else { podarCola(d); S.desdeCache = false; estadoRed(); }
+  }).catch(err => {
+    clearTimeout(t);
+    if (listo) return;
+    listo = true;
+    if (cache) { iniciar(cache, true); return; }
+    $('#app').innerHTML = `<div class="vacio"><h1 class="h1" style="font-size:22px;color:var(--txt);margin-bottom:8px">No pudimos abrir tu plan</h1>${esc(err.message || err)}</div>`;
+  });
 }
 arrancar();
 </script>
