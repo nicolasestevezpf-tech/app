@@ -386,12 +386,12 @@ function pagEj(e, b, p, k, bl){
   let registro = '';
   const modoSeries = ser || g.porSerie;
   if (modoSeries) {
-    if (!g.series) g.series = seriesDe(e, w).map(s => ({ ...s, peso: '', reps: '', hecha: false }));
+    if (!g.series) g.series = seriesDe(e, w).map(s => ({ ...s, peso: '', reps2: '', hecha: false }));
     registro = `<div style="display:flex;flex-direction:column;gap:6px">${g.series.map((s, si) => `
       <div class="card" style="display:flex;align-items:center;gap:8px;padding:6px 8px 6px 12px;border-radius:12px">
         <span style="width:72px;font-size:13px;font-weight:600;color:${si === 0 ? 'var(--acc)' : 'var(--soft)'}">${esc(s.label)}</span>
         ${g.pc ? `<span style="font-size:13px;color:var(--sub)">Corporal</span>` : `<label class="campo" style="height:40px"><input inputmode="decimal" aria-label="Kilos" placeholder="${esc(s.ph)}" value="${esc(s.peso)}" oninput="${SAN}" onchange="serieDato(${idx},${si},'peso',this.value)"><span>kg</span></label>`}
-        <label class="campo" style="height:40px"><input style="width:28px" inputmode="numeric" aria-label="Reps" placeholder="${esc(s.reps)}" value="${esc(s.reps2 || '')}" oninput="${SAN}" onchange="serieDato(${idx},${si},'reps2',this.value)"><span>reps</span></label>
+        <label class="campo" style="height:40px"><input style="width:28px" inputmode="numeric" aria-label="Reps" placeholder="${esc(s.reps || reps1(pl.r) || '')}" value="${esc(s.reps2 || '')}" oninput="${SAN}" onchange="serieDato(${idx},${si},'reps2',this.value)"><span>reps</span></label>
         <button class="tick ${s.hecha ? 'on' : ''}" style="margin-left:auto;width:40px;height:40px" aria-label="Marcar ${esc(s.label)}" onclick="tildarSerie(${idx},${si})">${I.check}</button>
       </div>`).join('')}</div>`;
   } else {
@@ -449,7 +449,7 @@ function textoHecho(e, w, modoSeries){
 function rehacer(){ guardarScroll(); render(); }
 function togglePC(i){ const e = diaData(S.dia).ejercicios[i], g = reg(e, S.semana); g.pc = !g.pc; if (g.pc) { g.peso = ''; if (g.series) g.series.forEach(s => s.peso = ''); } guardar(e, S.semana, S.dia); rehacer(); }
 function toggleSeries(i){ const e = diaData(S.dia).ejercicios[i], w = S.semana, g = reg(e, w); g.porSerie = !g.porSerie;
-  if (g.porSerie) { g.series = seriesDe(e, w).map(s => ({ ...s, peso: g.peso || '', reps: '', reps2: '', hecha: !!g.hecho })); } else { g.series = null; }
+  if (g.porSerie) { g.series = seriesDe(e, w).map(s => ({ ...s, peso: g.peso || '', reps2: '', hecha: !!g.hecho })); } else { g.series = null; }
   guardar(e, w, S.dia); rehacer(); }
 function abrirNota(i){ const e = diaData(S.dia).ejercicios[i]; S.nota = S.nota === e.fila ? null : e.fila; rehacer(); }
 function setComentario(i, v){ const e = diaData(S.dia).ejercicios[i]; reg(e, S.semana).comentario = String(v || '').slice(0, 500); guardar(e, S.semana, S.dia); }
