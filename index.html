@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#0F1113;--card:#1A1D21;--card2:#15181B;--line:#23272B;--line2:#2B3035;--txt:#F2F4F5;--sub:#A3ABB2;--soft:#C9CFD4;--mute:#7C858C;--acc:#C8F25A;--met:#CDBEFF;--metbg:#221E33;--gold:#FFD27A;--goldbg:#2E2814;--fire:#FFB35C;--firebg:#33261A}
+:root{--bg:#0F1113;--card:#1A1D21;--card2:#15181B;--line:#23272B;--line2:#2B3035;--txt:#F2F4F5;--sub:#A3ABB2;--soft:#C9CFD4;--mute:#7C858C;--acc:#C8F25A;--met:#CDBEFF;--metbg:#221E33;--gold:#FFD27A;--goldbg:#2E2814;--fire:#FFB35C;--firebg:#33261A;--no:#FF8A80;--nobg:#2B1A1B}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;height:100dvh;overflow:hidden;-webkit-text-size-adjust:100%;background:var(--bg);color:var(--txt);font-family:Inter,system-ui,sans-serif;overscroll-behavior:none}
 button,input{font-family:inherit}
@@ -40,6 +40,10 @@ button{cursor:pointer}
 @keyframes pista{0%,100%{transform:translateY(0)}50%{transform:translateY(4px)}}
 .toast{position:absolute;left:16px;right:16px;bottom:96px;padding:14px 16px;border-radius:14px;background:var(--goldbg);color:var(--gold);font-weight:600;font-size:14px;display:flex;gap:10px;align-items:center;box-shadow:0 8px 30px rgba(0,0,0,.5);transition:opacity .3s,transform .3s;opacity:0;transform:translateY(10px);pointer-events:none;z-index:20}
 .toast.show{opacity:1;transform:none}
+.mini{min-height:40px;padding:0 12px;border-radius:12px;border:1px solid var(--line2);background:transparent;color:var(--soft);font-weight:600;font-size:13px;display:flex;align-items:center;gap:6px}
+.mini.on{background:var(--txt);color:var(--bg);border-color:var(--txt)}
+.mini.no{background:var(--nobg);color:var(--no);border-color:#5A2E30}
+textarea.nota{width:100%;min-height:70px;border-radius:12px;border:1px solid var(--line2);background:var(--bg);color:var(--txt);font:15px Inter,system-ui,sans-serif;padding:10px 12px;resize:vertical;outline:none}
 .vacio{padding:40px 24px;text-align:center;color:var(--sub);line-height:1.5}
 .btnp{width:100%;height:54px;border-radius:16px;border:0;background:var(--acc);color:var(--bg);font:700 16px 'Space Grotesk',sans-serif}
 .cargando{flex:1;display:flex;align-items:center;justify-content:center;color:var(--sub)}
@@ -95,6 +99,8 @@ const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({'&':'&amp
 const num = v => { if (v === '' || v == null) return null; if (typeof v === 'number') return v; const m = String(v).match(/\d+(?:[.,]\d+)?/); return m ? parseFloat(m[0].replace(',', '.')) : null; };
 const fmt = n => n == null || isNaN(n) ? '—' : String(Math.round(n * 2) / 2).replace('.', ',');
 const epley = (p, r) => (p && r && r <= 12) ? p * (1 + r / 30) : null;
+const limpiar = v => String(v == null ? '' : v).replace(/[^0-9.,]/g, '');
+const SAN = 'this.value=this.value.replace(/[^0-9.,]/g,\'\')';
 const reps1 = r => { const m = String(r || '').match(/\d+/); return m ? parseInt(m[0], 10) : null; };
 function toast(html){ const t = $('#toast'); t.innerHTML = html; t.classList.add('show'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('show'), 2600); }
 // ---------- conexión con Google (sin servidor propio) ----------
@@ -149,7 +155,7 @@ function aplicarPendientes(){
     if (!e) return;
     const prev = e.registro[x.semana];
     if (prev && prev._t && prev._t > x.t) return;
-    e.registro[x.semana] = { hecho: !!x.hecho, peso: x.peso, reps: x.reps, series: x.series, _t: x.t };
+    e.registro[x.semana] = { hecho: !!x.hecho, peso: x.peso, reps: x.reps, series: x.series, pc: !!x.pc, estado: x.estado || '', comentario: x.comentario || '', porSerie: !!(x.series && x.series.length), _t: x.t };
   });
 }
 
@@ -191,12 +197,13 @@ function mejorPrevio(e, w){
 }
 function pesoUsado(e, w){
   const g = reg(e, w);
+  if (g.pc) return null;
   if (g.series && g.series.length) { const ps = g.series.filter(s => s.hecha).map(s => num(s.peso != null && s.peso !== '' ? s.peso : s.ph)).filter(x => x != null); if (ps.length) return Math.max(...ps); }
   if (g.peso !== '' && g.peso != null) return num(g.peso);
   return num(sugerido(e, w).txt);
 }
 function recordDe(e, w){
-  const g = reg(e, w); if (!g.hecho) return '';
+  const g = reg(e, w); if (!g.hecho || g.pc) return '';
   const p = pesoUsado(e, w); if (p == null) return '';
   const r = num(g.reps) || reps1((e.semanas[w - 1] || {}).r);
   const prev = mejorPrevio(e, w), rm = epley(p, r);
@@ -223,11 +230,12 @@ function bloquesDe(dd){
 function guardar(e, w, d){
   const g = reg(e, w);
   if (g.hecho) { const p = pesoUsado(e, w); if (p != null) e.reales[w - 1] = p; }
-  return enviar('guardar', { semana: w, dia: d, fila: e.fila, hecho: !!g.hecho, peso: g.peso == null ? '' : g.peso, reps: g.reps == null ? '' : g.reps, series: g.series || null, sugerido: sugerido(e, w).txt });
+  return enviar('guardar', { semana: w, dia: d, fila: e.fila, hecho: !!g.hecho, peso: g.pc ? '' : (g.peso == null ? '' : g.peso), reps: g.reps == null ? '' : g.reps, series: g.series || null, sugerido: sugerido(e, w).txt, pc: !!g.pc, estado: g.estado || '', comentario: g.comentario || '' });
 }
 function marcar(e, valor){
   const w = S.semana, d = S.dia, g = reg(e, w);
   g.hecho = valor;
+  if (valor) g.estado = '';
   if (valor && g.series) g.series.forEach(s => s.hecha = true);
   guardar(e, w, d);
   const r = valor ? recordDe(e, w) : '';
@@ -298,17 +306,20 @@ function vHoy(){
   const cards = dd.ejercicios.map((e, i) => {
     const g = reg(e, w), sug = sugerido(e, w), pl = e.semanas[w - 1] || {}, met = metodo(e, w), ser = porSeries(e, w);
     const rec = recordDe(e, w);
-    return `<div class="card" style="padding:12px;display:flex;flex-direction:column;gap:8px;background:${g.hecho ? '#161A14' : 'var(--card)'};border:1px solid ${rec ? '#5A4A1E' : g.hecho ? '#2C3A1C' : 'transparent'}">
+    return `<div class="card" style="padding:12px;display:flex;flex-direction:column;gap:8px;background:${g.hecho ? '#161A14' : g.estado === 'no' ? '#1C1617' : 'var(--card)'};border:1px solid ${rec ? '#5A4A1E' : g.hecho ? '#2C3A1C' : g.estado === 'no' ? '#3A2224' : 'transparent'}">
       <div style="display:flex;gap:10px;align-items:center">
         <span style="font:700 12px 'Space Grotesk';color:var(--sub);width:20px">${esc(e.cod)}</span>
         <button onclick="abrirEj(${i})" style="flex:1;min-width:0;text-align:left;border:0;background:none;color:var(--txt);padding:0">
           <div style="font-size:15px;font-weight:600;line-height:1.3">${esc(e.nombre)} <span style="color:var(--acc)">${I.play}</span></div>
           <div style="font-size:13px;color:var(--soft);margin-top:3px">${esc(pl.s)} x ${esc(pl.r)}${pl.rir !== '' ? ' · RIR ' + esc(pl.rir) : ''}${met ? ' · <b style="color:var(--met);font-weight:600">' + esc(met) + '</b>' : ''}</div>
         </button>
-        ${ser ? `<button onclick="abrirEj(${i})" style="height:44px;padding:0 12px;border-radius:12px;border:0;background:var(--metbg);color:var(--met);font-weight:600;font-size:13px;display:flex;align-items:center;gap:4px">Series ${I.chev}</button>`
-        : `<label class="campo"><input inputmode="decimal" aria-label="Peso real" placeholder="${esc(sug.txt || '—')}" value="${esc(g.peso == null ? '' : g.peso)}" onchange="cambiarPeso(${i}, this.value)"><span>kg</span></label>`}
+        ${g.estado === 'no' ? `<button onclick="abrirEj(${i})" style="height:44px;padding:0 12px;border-radius:12px;border:0;background:var(--nobg);color:var(--no);font-weight:600;font-size:13px">No lo hice</button>`
+        : (ser || g.porSerie) ? `<button onclick="abrirEj(${i})" style="height:44px;padding:0 12px;border-radius:12px;border:0;background:var(--metbg);color:var(--met);font-weight:600;font-size:13px;display:flex;align-items:center;gap:4px">Series ${I.chev}</button>`
+        : g.pc ? `<button onclick="abrirEj(${i})" style="height:44px;padding:0 12px;border-radius:12px;border:0;background:#22272C;color:var(--soft);font-weight:600;font-size:13px">Corporal</button>`
+        : `<label class="campo"><input inputmode="decimal" aria-label="Peso real" placeholder="${esc(sug.txt || '—')}" value="${esc(g.peso == null ? '' : g.peso)}" oninput="${SAN}" onchange="cambiarPeso(${i}, this.value)"><span>kg</span></label>`}
         <button class="tick ${g.hecho ? 'on' : ''}" aria-label="Marcar ${esc(e.nombre)} como hecho" onclick="tildar(${i})">${I.check}</button>
       </div>
+      ${g.estado === 'no' && g.comentario ? `<div style="margin-left:30px;font-size:13px;color:var(--no)">${esc(g.comentario)}</div>` : ''}
       ${rec ? `<div class="rec" style="margin-left:30px">${I.trophy}${esc(rec)}</div>` : ''}
     </div>`;
   }).join('');
@@ -324,14 +335,14 @@ function vHoy(){
       <div style="height:6px;border-radius:3px;background:var(--line);overflow:hidden"><div style="height:6px;background:var(--acc);width:${Math.round(hechos / Math.max(1, dd.ejercicios.length) * 100)}%"></div></div>
     </div>
     <div class="scroll" style="padding:12px 16px;display:flex;flex-direction:column;gap:8px">
-      ${dd.ejercicios.length ? `<span style="font-size:12px;color:var(--sub);padding:0 4px 2px">Si hiciste lo sugerido, solo tocá el tilde. Si cambió el peso, escribilo. Tocá un ejercicio para ver el video.</span>${cards}` : '<div class="vacio">Este día no tiene ejercicios cargados.</div>'}
+      ${dd.ejercicios.length ? `<span style="font-size:12px;color:var(--sub);padding:0 4px 2px">Tocá el tilde cuando lo termines (con lo sugerido o con lo que hayas cambiado). Tocá un ejercicio para cargar serie por serie, marcar peso corporal o avisar si no lo hiciste.</span>${cards}` : '<div class="vacio">Este día no tiene ejercicios cargados.</div>'}
     </div>
     <div style="padding:12px 16px;background:var(--card2);border-top:1px solid var(--line)">
       <button class="btnp" ${listo ? 'disabled style="opacity:.6"' : ''} onclick="terminarDia()">${listo ? 'Día completado ✓' : 'Terminé el día'}</button>
     </div>${nav()}`;
 }
 
-function cambiarPeso(i, v){ const e = diaData(S.dia).ejercicios[i]; reg(e, S.semana).peso = v; guardar(e, S.semana, S.dia); }
+function cambiarPeso(i, v){ const e = diaData(S.dia).ejercicios[i]; reg(e, S.semana).peso = limpiar(v); guardar(e, S.semana, S.dia); }
 function tildar(i){ const e = diaData(S.dia).ejercicios[i]; marcar(e, !reg(e, S.semana).hecho); render(); }
 function terminarDia(){
   const dd = diaData(S.dia), w = S.semana;
@@ -373,20 +384,22 @@ function pagEj(e, b, p, k, bl){
   const rmTxt = prev.rm ? fmt(prev.rm) + ' kg' : '—', recTxt = prev.peso ? fmt(prev.peso) + ' kg' : '—';
   const idx = diaData(S.dia).ejercicios.indexOf(e);
   let registro = '';
-  if (ser) {
+  const modoSeries = ser || g.porSerie;
+  if (modoSeries) {
     if (!g.series) g.series = seriesDe(e, w).map(s => ({ ...s, peso: '', reps: '', hecha: false }));
     registro = `<div style="display:flex;flex-direction:column;gap:6px">${g.series.map((s, si) => `
       <div class="card" style="display:flex;align-items:center;gap:8px;padding:6px 8px 6px 12px;border-radius:12px">
         <span style="width:72px;font-size:13px;font-weight:600;color:${si === 0 ? 'var(--acc)' : 'var(--soft)'}">${esc(s.label)}</span>
-        <label class="campo" style="height:40px"><input inputmode="decimal" aria-label="Kilos" placeholder="${esc(s.ph)}" value="${esc(s.peso)}" onchange="serieDato(${idx},${si},'peso',this.value)"><span>kg</span></label>
-        <label class="campo" style="height:40px"><input style="width:24px" inputmode="numeric" aria-label="Reps" placeholder="${esc(s.reps)}" value="${esc(s.reps2 || '')}" onchange="serieDato(${idx},${si},'reps2',this.value)"><span>reps</span></label>
+        ${g.pc ? `<span style="font-size:13px;color:var(--sub)">Corporal</span>` : `<label class="campo" style="height:40px"><input inputmode="decimal" aria-label="Kilos" placeholder="${esc(s.ph)}" value="${esc(s.peso)}" oninput="${SAN}" onchange="serieDato(${idx},${si},'peso',this.value)"><span>kg</span></label>`}
+        <label class="campo" style="height:40px"><input style="width:28px" inputmode="numeric" aria-label="Reps" placeholder="${esc(s.reps)}" value="${esc(s.reps2 || '')}" oninput="${SAN}" onchange="serieDato(${idx},${si},'reps2',this.value)"><span>reps</span></label>
         <button class="tick ${s.hecha ? 'on' : ''}" style="margin-left:auto;width:40px;height:40px" aria-label="Marcar ${esc(s.label)}" onclick="tildarSerie(${idx},${si})">${I.check}</button>
       </div>`).join('')}</div>`;
   } else {
     registro = `<div style="display:flex;gap:8px">
-      <label class="campo" style="flex:1;height:56px;border-radius:14px;background:var(--card);padding:0 16px"><span style="font-size:13px;color:var(--sub);flex:1">Peso real</span>
-        <input style="width:80px;font:700 20px 'Space Grotesk'" inputmode="decimal" aria-label="Peso real" placeholder="${esc(sug.txt || '—')}" value="${esc(g.peso == null ? '' : g.peso)}" onchange="cambiarPeso(${idx}, this.value)"><span>kg</span></label>
-      <label class="campo" style="width:96px;height:56px;border-radius:14px;background:var(--card);padding:0 12px"><input style="width:34px;font:700 20px 'Space Grotesk'" inputmode="numeric" aria-label="Reps hechas" placeholder="${esc(reps1(pl.r) || '')}" value="${esc(g.reps == null ? '' : g.reps)}" onchange="cambiarReps(${idx}, this.value)"><span>reps</span></label>
+      ${g.pc ? `<div class="campo" style="flex:1;height:56px;border-radius:14px;background:var(--card);padding:0 16px"><span style="font-size:13px;color:var(--sub);flex:1">Peso</span><span style="font:700 17px 'Space Grotesk';color:var(--txt)">Corporal</span></div>`
+      : `<label class="campo" style="flex:1;height:56px;border-radius:14px;background:var(--card);padding:0 16px"><span style="font-size:13px;color:var(--sub);flex:1">Peso real</span>
+        <input style="width:80px;font:700 20px 'Space Grotesk'" inputmode="decimal" aria-label="Peso real" placeholder="${esc(sug.txt || '—')}" value="${esc(g.peso == null ? '' : g.peso)}" oninput="${SAN}" onchange="cambiarPeso(${idx}, this.value)"><span>kg</span></label>`}
+      <label class="campo" style="width:96px;height:56px;border-radius:14px;background:var(--card);padding:0 12px"><input style="width:34px;font:700 20px 'Space Grotesk'" inputmode="numeric" aria-label="Reps hechas" placeholder="${esc(reps1(pl.r) || '')}" value="${esc(g.reps == null ? '' : g.reps)}" oninput="${SAN}" onchange="cambiarReps(${idx}, this.value)"><span>reps</span></label>
     </div>`;
   }
   const rec = recordDe(e, w);
@@ -409,13 +422,41 @@ function pagEj(e, b, p, k, bl){
     ${e.obs ? `<div style="font-size:13px;color:var(--soft);line-height:1.4">${esc(e.obs)}</div>` : ''}
     ${met ? `<div style="background:var(--metbg);border-radius:14px;padding:12px 14px"><div style="font-size:13px;font-weight:700;color:var(--met)">${esc(met)}</div><div style="font-size:13px;line-height:1.4;color:#DDD6F7;margin-top:4px">${esc(MET_INFO[met.toUpperCase()] || '')}</div></div>` : ''}
     ${registro}
-    <button onclick="tildarEj(${idx})" style="flex-shrink:0;min-height:56px;border-radius:16px;border:2px solid ${g.hecho ? 'var(--acc)' : '#3A4046'};background:${g.hecho ? 'var(--acc)' : 'transparent'};color:${g.hecho ? 'var(--bg)' : 'var(--txt)'};font:700 16px 'Space Grotesk';display:flex;align-items:center;justify-content:center;gap:8px"><span style="stroke:currentColor;display:flex">${I.check.replace('fill="none"', 'fill="none" stroke="currentColor"')}</span>${g.hecho ? 'Hecho' : ser ? 'Hice todas las series' : 'Hecho como se sugiere'}</button>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      ${!ser ? `<button class="mini ${g.porSerie ? 'on' : ''}" onclick="toggleSeries(${idx})">${g.porSerie ? 'Un solo peso' : 'Serie por serie'}</button>` : ''}
+      <button class="mini ${g.pc ? 'on' : ''}" onclick="togglePC(${idx})">Peso corporal</button>
+      <button class="mini ${S.nota === e.fila || g.comentario ? 'on' : ''}" onclick="abrirNota(${idx})">Nota</button>
+    </div>
+    ${(S.nota === e.fila || g.comentario || g.estado === 'no') ? `<textarea class="nota" maxlength="500" placeholder="${g.estado === 'no' ? '¿Por qué no lo hiciste? (dolor, falta de tiempo, máquina ocupada…)' : 'Comentario para Nico (opcional)'}" onchange="setComentario(${idx}, this.value)">${esc(g.comentario || '')}</textarea>` : ''}
+    <button onclick="tildarEj(${idx})" style="flex-shrink:0;min-height:56px;border-radius:16px;border:2px solid ${g.hecho ? 'var(--acc)' : '#3A4046'};background:${g.hecho ? 'var(--acc)' : 'transparent'};color:${g.hecho ? 'var(--bg)' : 'var(--txt)'};font:700 16px 'Space Grotesk';display:flex;align-items:center;justify-content:center;gap:8px"><span style="stroke:currentColor;display:flex">${I.check.replace('fill="none"', 'fill="none" stroke="currentColor"')}</span>${textoHecho(e, w, modoSeries)}</button>
+    <button class="mini ${g.estado === 'no' ? 'no' : ''}" style="justify-content:center" onclick="noHecho(${idx})">${g.estado === 'no' ? '✕ No lo hice · tocá para deshacer' : 'No lo hice'}</button>
     ${rec ? `<div class="rec">${I.trophy}${esc(rec)}</div>` : ''}
     <div class="pista" style="margin-top:auto">${sig}</div>
   </div>`;
 }
-function cambiarReps(i, v){ const e = diaData(S.dia).ejercicios[i]; reg(e, S.semana).reps = v; guardar(e, S.semana, S.dia); }
-function serieDato(i, si, campo, v){ const e = diaData(S.dia).ejercicios[i], g = reg(e, S.semana); g.series[si][campo] = v; if (campo === 'peso') g.series[si].peso = v; guardar(e, S.semana, S.dia); }
+function cambiarReps(i, v){ const e = diaData(S.dia).ejercicios[i]; reg(e, S.semana).reps = limpiar(v); guardar(e, S.semana, S.dia); }
+function textoHecho(e, w, modoSeries){
+  const g = reg(e, w);
+  if (g.hecho) return 'Hecho';
+  if (modoSeries) return 'Hice todas las series';
+  const cambio = g.pc || (g.peso !== '' && g.peso != null) || (g.reps !== '' && g.reps != null);
+  if (!cambio) return 'Hecho como se sugiere';
+  const pl = e.semanas[w - 1] || {}, sug = sugerido(e, w).txt;
+  const p = g.pc ? 'corporal' : ((g.peso !== '' && g.peso != null ? g.peso : sug) + ' kg');
+  const r = (g.reps !== '' && g.reps != null) ? g.reps : reps1(pl.r);
+  return 'Hecho · ' + p + (r ? ' × ' + r : '');
+}
+function rehacer(){ guardarScroll(); render(); }
+function togglePC(i){ const e = diaData(S.dia).ejercicios[i], g = reg(e, S.semana); g.pc = !g.pc; if (g.pc) { g.peso = ''; if (g.series) g.series.forEach(s => s.peso = ''); } guardar(e, S.semana, S.dia); rehacer(); }
+function toggleSeries(i){ const e = diaData(S.dia).ejercicios[i], w = S.semana, g = reg(e, w); g.porSerie = !g.porSerie;
+  if (g.porSerie) { g.series = seriesDe(e, w).map(s => ({ ...s, peso: g.peso || '', reps: '', reps2: '', hecha: !!g.hecho })); } else { g.series = null; }
+  guardar(e, w, S.dia); rehacer(); }
+function abrirNota(i){ const e = diaData(S.dia).ejercicios[i]; S.nota = S.nota === e.fila ? null : e.fila; rehacer(); }
+function setComentario(i, v){ const e = diaData(S.dia).ejercicios[i]; reg(e, S.semana).comentario = String(v || '').slice(0, 500); guardar(e, S.semana, S.dia); }
+function noHecho(i){ const e = diaData(S.dia).ejercicios[i], g = reg(e, S.semana);
+  if (g.estado === 'no') g.estado = ''; else { g.estado = 'no'; g.hecho = false; if (g.series) g.series.forEach(s => s.hecha = false); S.nota = e.fila; }
+  guardar(e, S.semana, S.dia); rehacer(); if (g.estado === 'no') toast('Anotado. Contale a Nico por qué en la nota.'); }
+function serieDato(i, si, campo, v){ const e = diaData(S.dia).ejercicios[i], g = reg(e, S.semana); v = limpiar(v); g.series[si][campo] = v; guardar(e, S.semana, S.dia); }
 function tildarSerie(i, si){
   const e = diaData(S.dia).ejercicios[i], g = reg(e, S.semana);
   g.series[si].hecha = !g.series[si].hecha;
@@ -431,7 +472,7 @@ function tildarEj(i, forzar){
   // avanzar: siguiente del bloque o siguiente bloque
   const bl = bloquesDe(dd), k = bl.findIndex(b => b.ejercicios.includes(e)), b = bl[k], p = b.ejercicios.indexOf(e);
   setTimeout(() => {
-    if (p < b.ejercicios.length - 1) { const v = document.querySelector(`.pager[data-k="${k}"]`); if (v) v.scrollTo({ top: (p + 1) * v.clientHeight, behavior: 'smooth' }); }
+    if (p < b.ejercicios.length - 1) { const v = document.querySelector(`.pager[data-k="${k}"]`); const sig = v && v.querySelector(`[data-ej="${b.ejercicios[p + 1].fila}"]`); if (v && sig) v.scrollTo({ top: sig.offsetTop - v.offsetTop, behavior: 'smooth' }); }
     else if (b.ejercicios.every(x => reg(x, w).hecho) && k < bl.length - 1) irBloque(k + 1);
   }, 600);
 }
@@ -508,6 +549,7 @@ function arrancar(){
   cargarDatos().then(d => {
     D = d;
     aplicarPendientes();
+    D.dias.forEach(dd => dd.ejercicios.forEach(e => Object.entries(e.registro || {}).forEach(([wk, r]) => { if (r.series && r.series.length && !porSeries(e, +wk)) r.porSerie = true; if (r.peso === 'PC') { r.pc = true; r.peso = ''; } })));
     reintentar();
     // semana actual: la primera con días sin hacer
     let w = D.semanas;
