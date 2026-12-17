@@ -427,14 +427,57 @@ function pagEj(e, b, p, k, bl){
       <button class="mini ${g.pc ? 'on' : ''}" onclick="togglePC(${idx})">Peso corporal</button>
       <button class="mini ${S.nota === e.fila || g.comentario ? 'on' : ''}" onclick="abrirNota(${idx})">Nota</button>
     </div>
-    ${(S.nota === e.fila || g.comentario || g.estado === 'no') ? `<textarea class="nota" maxlength="500" placeholder="${g.estado === 'no' ? '¿Por qué no lo hiciste? (dolor, falta de tiempo, máquina ocupada…)' : 'Comentario para Nico (opcional)'}" onchange="setComentario(${idx}, this.value)">${esc(g.comentario || '')}</textarea>` : ''}
-    <button onclick="tildarEj(${idx})" style="flex-shrink:0;min-height:56px;border-radius:16px;border:2px solid ${g.hecho ? 'var(--acc)' : '#3A4046'};background:${g.hecho ? 'var(--acc)' : 'transparent'};color:${g.hecho ? 'var(--bg)' : 'var(--txt)'};font:700 16px 'Space Grotesk';display:flex;align-items:center;justify-content:center;gap:8px"><span style="stroke:currentColor;display:flex">${I.check.replace('fill="none"', 'fill="none" stroke="currentColor"')}</span>${textoHecho(e, w, modoSeries)}</button>
-    <button class="mini ${g.estado === 'no' ? 'no' : ''}" style="justify-content:center" onclick="noHecho(${idx})">${g.estado === 'no' ? '✕ No lo hice · tocá para deshacer' : 'No lo hice'}</button>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+      <button onclick="tildarEj(${idx})" aria-pressed="${!!g.hecho}" style="min-height:56px;border-radius:16px;border:2px solid ${g.hecho ? 'var(--acc)' : '#3A4046'};background:${g.hecho ? 'var(--acc)' : 'transparent'};color:${g.hecho ? 'var(--bg)' : 'var(--txt)'};font:700 16px 'Space Grotesk';display:flex;align-items:center;justify-content:center;gap:6px"><span style="display:flex">${I.check.replace('fill="none"', 'fill="none" stroke="currentColor"')}</span>Lo hice</button>
+      <button onclick="noHecho(${idx})" aria-pressed="${g.estado === 'no'}" style="min-height:56px;border-radius:16px;border:2px solid ${g.estado === 'no' ? 'var(--no)' : '#3A4046'};background:${g.estado === 'no' ? 'var(--no)' : 'transparent'};color:${g.estado === 'no' ? 'var(--bg)' : 'var(--txt)'};font:700 16px 'Space Grotesk'">✕ No lo hice</button>
+    </div>
+    <div style="font-size:13px;line-height:1.4;text-align:center;color:${g.hecho ? 'var(--acc)' : g.estado === 'no' ? 'var(--no)' : 'var(--sub)'}">${resumenEj(e, w, modoSeries)}</div>
+    ${(S.nota === e.fila || g.comentario || g.estado === 'no') ? `<div class="card" style="padding:12px;border-radius:14px;display:flex;flex-direction:column;gap:8px">
+      <div style="font-size:13px;font-weight:600;color:${g.estado === 'no' ? 'var(--no)' : 'var(--soft)'}">${g.estado === 'no' ? '¿Por qué no lo hiciste?' : 'Nota para Nico'}</div>
+      <textarea class="nota" id="nota-${e.fila}" maxlength="500" placeholder="${g.estado === 'no' ? 'Ej: me dolía el hombro, no tuve tiempo, la máquina estaba ocupada…' : 'Algo que quieras contarle sobre este ejercicio'}" oninput="notaCambio(${idx}, this)" onblur="notaAlSalir(${idx}, this)">${esc(g.comentario || '')}</textarea>
+      <button id="notaBtn-${e.fila}" onclick="enviarNota(${idx})" style="${estiloNotaBtn(!!g.comentario, false)}">${g.comentario ? '✓ Nota enviada' : 'Enviar nota'}</button>
+    </div>` : ''}
     ${rec ? `<div class="rec">${I.trophy}${esc(rec)}</div>` : ''}
     <div class="pista" style="margin-top:auto">${sig}</div>
   </div>`;
 }
 function cambiarReps(i, v){ const e = diaData(S.dia).ejercicios[i]; reg(e, S.semana).reps = limpiar(v); guardar(e, S.semana, S.dia); }
+function detalleEj(e, w, modoSeries){
+  const g = reg(e, w), pl = e.semanas[w - 1] || {}, sug = sugerido(e, w).txt;
+  if (modoSeries && g.series) { const n = g.series.filter(x => x.hecha).length; return n + ' de ' + g.series.length + ' series tildadas'; }
+  const r = (g.reps !== '' && g.reps != null) ? g.reps : reps1(pl.r);
+  const p = g.pc ? 'peso corporal' : ((g.peso !== '' && g.peso != null ? g.peso : sug) + ' kg');
+  const cambio = g.pc || (g.peso !== '' && g.peso != null) || (g.reps !== '' && g.reps != null);
+  return p + (r ? ' × ' + r : '') + (cambio ? '' : ' (lo sugerido)');
+}
+function resumenEj(e, w, modoSeries){
+  const g = reg(e, w);
+  if (g.hecho) return '✓ Guardado: ' + detalleEj(e, w, modoSeries) + '<br><span style="color:var(--sub)">Si te equivocaste, tocá «Lo hice» de nuevo para desmarcar.</span>';
+  if (g.estado === 'no') return 'Marcado como no hecho. Escribí el motivo abajo y tocá «Enviar nota».';
+  if (modoSeries) return 'Tildá cada serie a medida que la hacés, o tocá «Lo hice» si hiciste todas.';
+  return 'Al tocar «Lo hice» se guarda: ' + detalleEj(e, w, modoSeries) + '.<br><span style="color:var(--sub)">Si hiciste otro peso o reps, cambialos arriba primero.</span>';
+}
+function estiloNotaBtn(enviada, pendiente){
+  return 'min-height:48px;border-radius:12px;font-weight:700;font-size:15px;border:0;' + (pendiente ? 'background:var(--acc);color:var(--bg)' : enviada ? 'background:#1E2A16;color:var(--acc)' : 'background:#22272C;color:var(--sub)');
+}
+function notaCambio(i, el){
+  const e = diaData(S.dia).ejercicios[i], g = reg(e, S.semana), b = document.getElementById('notaBtn-' + e.fila);
+  if (!b) return;
+  const v = el.value.trim(), igual = v === String(g.comentario || '').trim();
+  b.textContent = igual ? (v ? '✓ Nota enviada' : 'Enviar nota') : (v ? 'Enviar nota' : 'Borrar nota');
+  b.setAttribute('style', estiloNotaBtn(igual && !!v, !igual));
+}
+function notaAlSalir(i, el){
+  const e = diaData(S.dia).ejercicios[i], g = reg(e, S.semana);
+  if (el.value.trim() !== String(g.comentario || '').trim()) { setComentario(i, el.value.trim()); notaCambio(i, el); }
+}
+function enviarNota(i){
+  const e = diaData(S.dia).ejercicios[i], el = document.getElementById('nota-' + e.fila);
+  if (!el) return;
+  setComentario(i, el.value.trim());
+  notaCambio(i, el);
+  toast(el.value.trim() ? '✓ Nota enviada a Nico' : 'Nota borrada');
+}
 function textoHecho(e, w, modoSeries){
   const g = reg(e, w);
   if (g.hecho) return 'Hecho';
@@ -455,7 +498,7 @@ function abrirNota(i){ const e = diaData(S.dia).ejercicios[i]; S.nota = S.nota =
 function setComentario(i, v){ const e = diaData(S.dia).ejercicios[i]; reg(e, S.semana).comentario = String(v || '').slice(0, 500); guardar(e, S.semana, S.dia); }
 function noHecho(i){ const e = diaData(S.dia).ejercicios[i], g = reg(e, S.semana);
   if (g.estado === 'no') g.estado = ''; else { g.estado = 'no'; g.hecho = false; if (g.series) g.series.forEach(s => s.hecha = false); S.nota = e.fila; }
-  guardar(e, S.semana, S.dia); rehacer(); if (g.estado === 'no') toast('Anotado. Contale a Nico por qué en la nota.'); }
+  guardar(e, S.semana, S.dia); rehacer(); if (g.estado === 'no') { toast('Escribí el motivo y tocá «Enviar nota»'); setTimeout(() => { const t = document.getElementById('nota-' + e.fila); if (t) t.focus(); }, 350); } }
 function serieDato(i, si, campo, v){ const e = diaData(S.dia).ejercicios[i], g = reg(e, S.semana); v = limpiar(v); g.series[si][campo] = v; guardar(e, S.semana, S.dia); }
 function tildarSerie(i, si){
   const e = diaData(S.dia).ejercicios[i], g = reg(e, S.semana);
