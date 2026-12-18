@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Nico PF · Admin</title>
+<meta name="theme-color" content="#0F1113">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Admin PF">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0F1113;--card:#1A1D21;--card2:#15181B;--line:#23272B;--line2:#2B3035;--txt:#F2F4F5;--sub:#A3ABB2;--soft:#C9CFD4;--mute:#7C858C;--acc:#C8F25A;--met:#CDBEFF;--metbg:#221E33;--gold:#FFD27A;--goldbg:#2E2814;--no:#FF8A80;--nobg:#2B1A1B;--ok:#9BE38A;--okbg:#1A2A17;--wa:#25D366}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;height:100dvh;background:var(--bg);color:var(--txt);font-family:Inter,system-ui,sans-serif;-webkit-text-size-adjust:100%}
+body{overflow:hidden}
+button,input,select,textarea{font-family:inherit;font-size:16px;touch-action:manipulation}
+button{cursor:pointer}
+a{color:inherit}
+.h1{font:700 24px 'Space Grotesk',system-ui,sans-serif;margin:0}
+.h2{font:700 18px 'Space Grotesk',system-ui,sans-serif;margin:0}
+.lbl{font-size:12px;font-weight:600;letter-spacing:1px;text-transform:uppercase;color:var(--sub)}
+.sub{color:var(--sub);font-size:13px}
+.card{background:var(--card);border-radius:16px}
+/* estructura: celular = menú abajo · compu = menú al costado */
+.app{display:flex;height:100%;height:100dvh;padding-top:env(safe-area-inset-top)}
+.side{display:none}
+.main{flex:1;min-width:0;display:flex;flex-direction:column}
+.scroll{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.wrap{max-width:1100px;margin:0 auto;padding:16px;display:flex;flex-direction:column;gap:14px}
+.nav{display:flex;justify-content:space-around;padding:6px 6px calc(8px + env(safe-area-inset-bottom));background:var(--card2);border-top:1px solid var(--line)}
+.nav button{flex:1;min-height:52px;border:0;background:none;color:var(--sub);font-size:11px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
+.nav button.on{color:var(--acc);font-weight:600}
+@media (min-width:900px){
+  .side{display:flex;flex-direction:column;gap:4px;width:220px;padding:20px 12px;background:var(--card2);border-right:1px solid var(--line)}
+  .side .marca{font:700 18px 'Space Grotesk',sans-serif;padding:0 10px 16px}
+  .side button{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 12px;border:0;border-radius:12px;background:none;color:var(--sub);font-size:14px;font-weight:600;text-align:left}
+  .side button.on{background:var(--card);color:var(--acc)}
+  .nav{display:none}
+  .wrap{padding:24px 28px}
+}
+.kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+@media (min-width:700px){.kpis{grid-template-columns:repeat(4,1fr)}}
+.kpi{padding:14px}
+.kpi b{display:block;font:700 22px 'Space Grotesk',system-ui,sans-serif;margin-top:4px}
+.btn{min-height:44px;padding:0 16px;border-radius:12px;border:0;background:var(--acc);color:var(--bg);font-weight:700;font-size:15px;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none}
+.btn.sec{background:transparent;color:var(--txt);border:1px solid var(--line2)}
+.btn.wa{background:var(--wa);color:#04150A}
+.btn.mini{min-height:36px;padding:0 12px;font-size:13px;border-radius:10px}
+.btn:disabled{opacity:.5}
+.chip{display:inline-flex;align-items:center;min-height:26px;padding:0 10px;border-radius:13px;font-size:12px;font-weight:600;background:#262B30;color:var(--soft);white-space:nowrap}
+.chip.ok{background:var(--okbg);color:var(--ok)}.chip.no{background:var(--nobg);color:var(--no)}.chip.warn{background:var(--goldbg);color:var(--gold)}.chip.met{background:var(--metbg);color:var(--met)}
+.fila{display:flex;align-items:center;gap:10px}
+.lista{display:flex;flex-direction:column;gap:8px}
+.item{padding:12px 14px;display:flex;align-items:center;gap:12px;border:0;width:100%;text-align:left;color:var(--txt);background:var(--card);border-radius:14px}
+.item:hover{background:#20242A}
+.grid2{display:grid;grid-template-columns:1fr;gap:14px}
+@media (min-width:900px){.grid2{grid-template-columns:1fr 1fr}}
+label.f{display:flex;flex-direction:column;gap:6px;font-size:12px;font-weight:600;color:var(--sub)}
+.in{width:100%;min-height:44px;padding:10px 12px;border-radius:12px;border:1px solid var(--line2);background:var(--bg);color:var(--txt);font-size:16px}
+textarea.in{min-height:90px;resize:vertical;line-height:1.4}
+.in:focus{outline:none;border-color:var(--acc)}
+.in.cambio{border-color:var(--gold)}
+.form{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.form .ancho{grid-column:1/-1}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.8px;color:var(--sub);font-weight:600;padding:8px 10px;border-bottom:1px solid var(--line)}
+td{padding:10px;border-bottom:1px solid var(--line);vertical-align:top}
+.tabla{overflow-x:auto}
+.solo-mob{display:none}
+@media (max-width:640px){.cobros tr:first-child{display:none}.cobros tr{display:grid;grid-template-columns:1fr auto;gap:6px 10px;align-items:center;padding:12px 6px;border-bottom:1px solid var(--line)}.cobros td{padding:0;border:0}.cobros td:nth-child(2){display:none}.cobros td:nth-child(1){grid-area:1/1}.cobros td:nth-child(4){grid-area:1/2;text-align:right}.cobros td:nth-child(3){grid-area:2/1;color:var(--sub);font-size:13px}.cobros td:nth-child(5){grid-area:2/2}.solo-mob{display:inline}}
+.toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 12px);transform:translateX(-50%) translateY(-10px);max-width:92vw;padding:12px 16px;border-radius:12px;background:var(--goldbg);color:var(--gold);font-weight:600;font-size:14px;opacity:0;pointer-events:none;transition:.25s;z-index:60;box-shadow:0 8px 30px rgba(0,0,0,.5)}
+.toast.show{opacity:1;transform:translateX(-50%)}
+.toast.err{background:var(--nobg);color:var(--no)}
+.modal{position:fixed;inset:0;background:rgba(5,6,7,.72);display:flex;align-items:flex-end;justify-content:center;z-index:50;padding:12px}
+@media (min-width:700px){.modal{align-items:center}}
+.modal-c{width:100%;max-width:560px;max-height:90dvh;overflow:auto;background:var(--card);border-radius:20px;padding:20px;display:flex;flex-direction:column;gap:14px}
+.vacio{padding:40px 20px;text-align:center;color:var(--sub);line-height:1.5}
+.cargando{display:inline-block;width:18px;height:18px;border-radius:50%;border:2px solid var(--line2);border-top-color:var(--acc);animation:g 0.8s linear infinite;vertical-align:middle}
+@keyframes g{to{transform:rotate(360deg)}}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px}
+.tabs button{min-height:40px;padding:0 14px;border-radius:20px;border:0;background:var(--card);color:var(--sub);font-weight:600;font-size:13px;white-space:nowrap}
+.tabs button.on{background:var(--txt);color:var(--bg)}
+.ej{display:flex;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.ej:last-child{border-bottom:0}
+.punto{width:22px;height:22px;border-radius:11px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800}
+</style>
+</head>
+<body>
+<div class="app" id="app"><div class="main"><div class="vacio" style="margin:auto"><span class="cargando"></span></div></div></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script>
+// ===================== configuración =====================
+const CLIENT_ID = '909819826259-au11u3t4u4etdvngm3et2qm5qfcnjdnc.apps.googleusercontent.com';
+const PANEL_ID = '1UGWj8CDqqorbIdIzyu41VytTRfwt6-wpJo_B1qy85Is';
+const SCOPE = 'https://www.googleapis.com/auth/spreadsheets';
+const CUENTA = 'esteveznicolas8@gmail.com';
+const SH = 'https://sheets.googleapis.com/v4/spreadsheets/';
+const MESES = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+const MSGS = ['Inicio de semana','Fin de semana','Recordatorio de cobro','Fin de bloque / renovación','Pedido de check-in','Te vengo viendo poco','Bienvenida'];
+const EST = ['Activo','Pausa','Baja'], SERV = ['Distancia','Distancia + presencial','Personalizado'], MEDIOS = ['Transferencia','Mercado Pago','Efectivo'];
+// Columnas editables de CLIENTES (letra, campo, tipo)
+const CAMPOS = [
+  ['B','Estado','sel',EST],['C','Servicio','sel',SERV],['D','Cuota mensual ($)','num'],['E','Día de cobro','num'],
+  ['F','Cliente desde','fecha'],['I','Objetivo','txt'],['J','Último check-in','fecha'],['L','WhatsApp (549 + área + número)','tel'],
+  ['M','Cómo lo llamo (apodo)','txt'],['G','Planilla actual (link)','url'],['K','Notas','area']
+];
+const COLS = 'ABCDEFGHIJKLMNOP';
+
+// ===================== estado =====================
+const S = { vista:'hoy', cli:null, filtro:'Activo', q:'', mes:null, seg:null, segSem:null };
+let P = null;            // datos del Panel
+let TOKEN = null, VENCE = 0, tokenClient = null;
+const ACT = {};          // última actividad en la app por cliente
+const SEG = {};          // seguimiento cargado por cliente
+
+// ===================== utilidades =====================
+const $ = s => document.querySelector(s);
+const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const plata = v => { const n = Number(String(v || '').replace(/[^\d,-]/g, '').replace(',', '.')); return isFinite(n) ? n : 0; };
+const fmtPlata = n => '$' + Math.round(n).toLocaleString('es-AR');
+const hoyTxt = () => { const d = new Date(); return String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + '/' + d.getFullYear(); };
+const aISO = t => { const m = String(t || '').match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/); return m ? m[3] + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0') : ''; };
+const deISO = t => { const m = String(t || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[3] + '/' + m[2] + '/' + m[1] : ''; };
+const fecha = t => { const m = String(t || '').match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/); return m ? new Date(+m[3], +m[2] - 1, +m[1]) : null; };
+const claveMes = d => d.getFullYear() * 100 + d.getMonth() + 1;
+const nombreMes = k => MESES[(k % 100) - 1] + ' ' + Math.floor(k / 100);
+const telWa = t => { let n = String(t || '').replace(/\D/g, ''); if (n && !n.startsWith('54')) n = '549' + n; return n; };
+const haceDias = d => { if (!d) return ''; const n = Math.floor((Date.now() - d) / 864e5); return n <= 0 ? 'hoy' : n === 1 ? 'ayer' : 'hace ' + n + ' días'; };
+function toast(t, err){ const e = $('#toast'); e.textContent = t; e.className = 'toast show' + (err ? ' err' : ''); clearTimeout(toast.h); toast.h = setTimeout(() => e.className = 'toast', err ? 5000 : 2600); }
+function modal(html, alMontar){
+  const m = document.createElement('div'); m.className = 'modal';
+  m.innerHTML = `<div class="modal-c" role="dialog" aria-modal="true">${html}</div>`;
+  m.addEventListener('click', ev => { if (ev.target === m || ev.target.closest('[data-cerrar]')) m.remove(); });
+  document.body.appendChild(m); if (alMontar) alMontar(m); return m;
+}
+
+// ===================== sesión de Google =====================
+function iniciarGoogle(){
+  if (!window.google || !google.accounts || !google.accounts.oauth2) return setTimeout(iniciarGoogle, 200);
+  tokenClient = google.accounts.oauth2.initTokenClient({
+    client_id: CLIENT_ID, scope: SCOPE, hint: CUENTA,
+    callback: r => {
+      if (r.error) { pantallaLogin('No se pudo iniciar sesión (' + r.error + '). Probá de nuevo.'); return; }
+      TOKEN = r.access_token; VENCE = Date.now() + (Number(r.expires_in) || 3600) * 1000 - 60000;
+      try { sessionStorage.setItem('adm_tok', JSON.stringify({ t: TOKEN, v: VENCE })); } catch (e) {}
+      if (P) { toast('Sesión renovada'); } else cargar();
+    },
+    error_callback: e => pantallaLogin(e && e.type === 'popup_closed' ? 'Se cerró la ventana de Google antes de terminar.' : 'No se pudo abrir la ventana de Google. Revisá que no esté bloqueando ventanas emergentes.')
+  });
+  try { const s = JSON.parse(sessionStorage.getItem('adm_tok') || 'null'); if (s && s.v > Date.now()) { TOKEN = s.t; VENCE = s.v; return cargar(); } } catch (e) {}
+  pantallaLogin();
+}
+function entrar(){ if (tokenClient) tokenClient.requestAccessToken({ prompt: '' }); }
+function salir(){
+  try { sessionStorage.removeItem('adm_tok'); } catch (e) {}
+  if (TOKEN && window.google) google.accounts.oauth2.revoke(TOKEN, () => {});
+  TOKEN = null; P = null; pantallaLogin('Cerraste la sesión.');
+}
+function pantallaLogin(msg){
+  $('#app').innerHTML = `<div class="main"><div style="margin:auto;max-width:360px;padding:24px;display:flex;flex-direction:column;gap:16px;text-align:center">
+    <div class="h1">Admin · Nico PF</div>
+    <div class="sub" style="line-height:1.5">Panel de clientes, pagos, entrenos y mensajes. Entrá con tu cuenta de Google (${esc(CUENTA)}).</div>
+    ${msg ? `<div class="chip warn" style="justify-content:center;white-space:normal;padding:8px 12px;min-height:0">${esc(msg)}</div>` : ''}
+    <button class="btn" onclick="entrar()">Iniciar sesión con Google</button>
+  </div></div>`;
+}
+
+// ===================== API de Sheets =====================
+async function api(url, opt = {}){
+  if (!TOKEN || Date.now() > VENCE) { sesionVencida(); throw new Error('Tu sesión venció'); }
+  if (window.__MOCK) return window.__MOCK(url, opt);
+  const r = await fetch(url, { ...opt, headers: { Authorization: 'Bearer ' + TOKEN, 'Content-Type': 'application/json' } });
+  if (r.status === 401) { sesionVencida(); throw new Error('Tu sesión venció'); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error((j.error && j.error.message) || ('Error ' + r.status));
+  return j;
+}
+function sesionVencida(){
+  try { sessionStorage.removeItem('adm_tok'); } catch (e) {}
+  if ($('#vencida')) return;
+  const m = modal(`<div id="vencida" class="h2">Tu sesión venció</div><div class="sub">Por seguridad Google cierra la sesión cada una hora. Tocá para seguir donde estabas.</div><button class="btn" data-cerrar onclick="entrar()">Seguir</button>`);
+}
+const leer = (id, rangos) => api(SH + id + '/values:batchGet?' + rangos.map(r => 'ranges=' + encodeURIComponent(r)).join('&') + '&valueRenderOption=FORMATTED_VALUE').then(j => (j.valueRanges || []).map(v => v.values || []));
+const escribir = (id, datos) => api(SH + id + '/values:batchUpdate', { method: 'POST', body: JSON.stringify({ valueInputOption: 'USER_ENTERED', data: datos.map(([range, values]) => ({ range, values })) }) });
+const agregar = (id, rango, filas) => api(SH + id + '/values/' + encodeURIComponent(rango) + ':append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS', { method: 'POST', body: JSON.stringify({ values: filas }) });
+
+// ===================== datos del Panel =====================
+async function cargar(silencioso){
+  if (!silencioso) $('#app').innerHTML = `<div class="main"><div class="vacio" style="margin:auto"><span class="cargando"></span><div style="margin-top:10px">Cargando el panel…</div></div></div>`;
+  try {
+    const [panel, cli, pagos, plantillas, msgs, app] = await leer(PANEL_ID, ['PANEL!A1:O60', 'CLIENTES!A1:P60', 'PAGOS!A1:G1000', 'MENSAJES!A5:B11', 'MENSAJES!A14:AA60', 'APP!A1:E80']);
+    const clientes = cli.slice(1).map((r, i) => ({ fila: i + 2, v: COLS.split('').reduce((o, c, k) => (o[c] = r[k] == null ? '' : String(r[k]), o), {}) })).filter(c => c.v.A);
+    const panelFilas = {}; panel.slice(8).forEach(r => { if (r[0]) panelFilas[r[0]] = r; });
+    const msgFilas = {}; msgs.slice(1).forEach(r => { if (r[0]) msgFilas[r[0]] = r; });
+    const appFilas = {}; app.slice(1).forEach(r => { if (r[0]) appFilas[r[0]] = { token: r[1] || '', planilla: r[2] || '', link: r[3] || '', datos: r[4] || '' }; });
+    P = {
+      mesTxt: (panel[1] || [])[2] || '', clave: Number((panel[2] || [])[2]) || claveMes(new Date()),
+      kpi: { activos: (panel[5] || [])[0], esperado: (panel[5] || [])[2], cobrado: (panel[5] || [])[4], pendiente: (panel[5] || [])[6], vencidos: (panel[5] || [])[8], bloques: (panel[5] || [])[10], checkins: (panel[5] || [])[12] },
+      clientes, panel: panelFilas, msgs: msgFilas, app: appFilas,
+      plantillas: plantillas.map(r => ({ titulo: r[0], texto: r[1] || '' })),
+      pagos: pagos.slice(1).map((r, i) => ({ fila: i + 2, fecha: r[0] || '', cliente: r[1] || '', mes: r[2] || '', monto: r[3] || '', medio: r[4] || '', nota: r[5] || '', clave: Number(r[6]) || 0 })).filter(p => p.cliente)
+    };
+    if (!S.mes) S.mes = P.clave;
+    render();
+    actividadApp();
+  } catch (e) {
+    if (!silencioso) $('#app').innerHTML = `<div class="main"><div class="vacio" style="margin:auto">No se pudo leer el Panel.<br><span class="sub">${esc(e.message)}</span><br><br><button class="btn" onclick="cargar()">Reintentar</button> <button class="btn sec" onclick="salir()">Cerrar sesión</button></div></div>`;
+    else toast(e.message, true);
+  }
+}
+const cliente = n => P.clientes.find(c => c.v.A === n);
+const idPlanilla = c => { const a = P.app[c.v.A], u = (a && a.planilla) || c.v.G; const m = String(u || '').match(/\/d\/([\w-]{20,})/); return m ? m[1] : ''; };
+
+// Última carga de cada alumno en la app (lee la hoja APP_REGISTRO de cada planilla)
+async function actividadApp(){
+  const lista = P.clientes.filter(c => c.v.B === 'Activo' && P.app[c.v.A] && idPlanilla(c));
+  for (let i = 0; i < lista.length; i += 5) {
+    await Promise.all(lista.slice(i, i + 5).map(async c => {
+      try {
+        const [reg] = await leer(idPlanilla(c), ['APP_REGISTRO!A2:K400']);
+        let ult = 0; reg.forEach(r => { const d = fechaHora(r[8]); if (d && d > ult) ult = d; });
+        ACT[c.v.A] = { ult, n: reg.length };
+      } catch (e) { ACT[c.v.A] = { ult: 0, n: 0 }; }
+    }));
+  }
+  if (['clientes', 'hoy'].includes(S.vista)) render();
+}
+function fechaHora(t){ const m = String(t || '').match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2}))?/); return m ? new Date(+m[3], +m[2] - 1, +m[1], +(m[4] || 0), +(m[5] || 0)).getTime() : 0; }
+
+// ===================== estructura y navegación =====================
+const IC = {
+  hoy:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg>',
+  clientes:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-7 7-7s7 3 7 7M17 11a3 3 0 1 0 0-6M22 21c0-3-2-5-5-6"/></svg>',
+  pagos:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/></svg>',
+  seg:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6v12M18 6v12M3 9v6M21 9v6M6 12h12"/></svg>'
+};
+const SECC = [['hoy', 'Hoy', IC.hoy], ['clientes', 'Clientes', IC.clientes], ['pagos', 'Pagos', IC.pagos], ['seg', 'Entrenos', IC.seg]];
+function ir(v){ S.vista = v; if (v !== 'cliente') S.cli = null; render(); $('.scroll') && ($('.scroll').scrollTop = 0); }
+function render(){
+  if (!P) return;
+  const v = S.vista === 'cliente' ? 'clientes' : S.vista;
+  const cont = { hoy: vHoy, clientes: vClientes, cliente: vCliente, pagos: vPagos, seg: vSeg }[S.vista]();
+  $('#app').innerHTML = `
+    <nav class="side" aria-label="Secciones"><div class="marca">Admin · Nico PF</div>
+      ${SECC.map(([k, t, ic]) => `<button class="${k === v ? 'on' : ''}" ${k === v ? 'aria-current="page"' : ''} onclick="ir('${k}')">${ic}${t}</button>`).join('')}
+      <div style="flex:1"></div>
+      <button onclick="cargar(true)">↻ Actualizar</button><button onclick="salir()">Cerrar sesión</button></nav>
+    <div class="main"><div class="scroll"><div class="wrap">${cont}</div></div>
+      <nav class="nav" aria-label="Secciones">${SECC.map(([k, t, ic]) => `<button class="${k === v ? 'on' : ''}" ${k === v ? 'aria-current="page"' : ''} onclick="ir('${k}')">${ic}${t}</button>`).join('')}</nav></div>`;
+}
+function encabezado(titulo, sub, extra){
+  return `<div class="fila" style="justify-content:space-between;flex-wrap:wrap"><div><div class="h1">${titulo}</div>${sub ? `<div class="sub" style="margin-top:4px">${sub}</div>` : ''}</div>
+    <div class="fila">${extra || ''}<button class="btn sec mini" onclick="cargar(true)" aria-label="Actualizar">↻</button></div></div>`;
+}
+
+// ===================== HOY =====================
+function vHoy(){
+  const k = P.kpi;
+  const kp = [['Clientes activos', k.activos], ['Facturación esperada', k.esperado], ['Cobrado en el mes', k.cobrado], ['Pendiente de cobro', k.pendiente], ['Pagos vencidos', k.vencidos], ['Bloques por terminar', k.bloques], ['Check-ins pendientes', k.checkins]];
+  // Mensajes para mandar hoy (calculados por el Panel)
+  const hoy = Object.values(P.msgs).filter(r => r[2] && telWa(r[13])).map(r => ({ cli: r[0], tipos: String(r[2]).split(',').map(x => x.trim()).filter(Boolean) }));
+  const sinTel = Object.values(P.msgs).filter(r => r[2] && !telWa(r[13])).length;
+  const alertas = Object.values(P.panel).filter(r => r[14]).map(r => ({ cli: r[0], txt: r[14] }));
+  return `${encabezado('Hoy', esc(P.mesTxt ? 'Mes de control: ' + P.mesTxt : ''))}
+    <div class="kpis">${kp.map(([t, v]) => `<div class="card kpi"><div class="sub">${t}</div><b>${esc(v || '0')}</b></div>`).join('')}</div>
+    <div class="grid2">
+      <div class="card" style="padding:16px;display:flex;flex-direction:column;gap:10px">
+        <div class="fila" style="justify-content:space-between"><div class="h2">Mensajes para hoy</div><span class="sub">${hoy.length} alumnos</span></div>
+        ${hoy.length ? hoy.map(h => `<div style="padding:8px 0;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:6px">
+            <button class="item" style="padding:0;background:none" onclick="abrirCliente('${esc(h.cli)}')"><b>${esc(h.cli)}</b></button>
+            <div class="fila" style="flex-wrap:wrap;gap:6px">${h.tipos.map(t => `<button class="btn wa mini" onclick="mensaje('${esc(h.cli)}','${esc(t)}')">${esc(t)}</button>`).join('')}</div></div>`).join('')
+          : '<div class="sub">No hay mensajes pendientes para hoy.</div>'}
+        ${sinTel ? `<div class="sub">${sinTel} alumno(s) con mensajes para hoy no tienen WhatsApp cargado.</div>` : ''}
+      </div>
+      <div class="card" style="padding:16px;display:flex;flex-direction:column;gap:8px">
+        <div class="h2">Alertas</div>
+        ${alertas.length ? alertas.map(a => `<button class="item" style="background:var(--card2)" onclick="abrirCliente('${esc(a.cli)}')"><div style="flex:1"><b>${esc(a.cli)}</b><div class="sub" style="margin-top:2px">${esc(a.txt)}</div></div></button>`).join('') : '<div class="sub">Sin alertas.</div>'}
+      </div>
+    </div>`;
+}
+
+// ===================== CLIENTES =====================
+function estadoPagoChip(n){ const r = P.panel[n]; if (!r || !r[12]) return ''; return `<span class="chip ${r[12] === 'Pagado' ? 'ok' : /venc/i.test(r[12]) ? 'no' : 'warn'}">${esc(r[12])}</span>`; }
+function vClientes(){
+  const q = S.q.toLowerCase();
+  const lista = P.clientes.filter(c => (S.filtro === 'Todos' || c.v.B === S.filtro) && (!q || c.v.A.toLowerCase().includes(q))).sort((a, b) => a.v.A.localeCompare(b.v.A));
+  const cuenta = e => P.clientes.filter(c => e === 'Todos' || c.v.B === e).length;
+  return `${encabezado('Clientes', P.clientes.length + ' en total', `<button class="btn mini" onclick="nuevoCliente()">+ Nuevo</button>`)}
+    <div class="fila" style="flex-wrap:wrap"><input class="in" style="flex:1;min-width:180px" placeholder="Buscar por nombre" value="${esc(S.q)}" oninput="S.q=this.value;clearTimeout(window.__qb);window.__qb=setTimeout(()=>{render();const i=document.querySelector('input.in');i.focus();i.setSelectionRange(i.value.length,i.value.length)},250)">
+      <div class="tabs">${['Activo', 'Pausa', 'Baja', 'Todos'].map(e => `<button class="${S.filtro === e ? 'on' : ''}" onclick="S.filtro='${e}';render()">${e} (${cuenta(e)})</button>`).join('')}</div></div>
+    <div class="lista">${lista.length ? lista.map(c => {
+      const p = P.panel[c.v.A] || [], a = ACT[c.v.A];
+      const sem = p[3] ? 'Semana ' + p[3] + ' de ' + p[4] : '';
+      const actTxt = a ? (a.ult ? 'App: ' + haceDias(a.ult) : (P.app[c.v.A] ? 'App: sin cargas' : '')) : '';
+      return `<button class="item" onclick="abrirCliente('${esc(c.v.A)}')">
+        <div style="width:40px;height:40px;border-radius:20px;background:#262B30;display:flex;align-items:center;justify-content:center;font-weight:700;flex-shrink:0">${esc(c.v.A.slice(0, 1))}</div>
+        <div style="flex:1;min-width:0"><div style="font-weight:600">${esc(c.v.A)}</div>
+          <div class="sub" style="margin-top:2px">${esc(c.v.C)}${sem ? ' · ' + sem : ''}${actTxt ? ' · ' + actTxt : ''}</div>
+          ${p[14] ? `<div style="font-size:12px;color:var(--gold);margin-top:3px">${esc(p[14])}</div>` : ''}</div>
+        <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">${estadoPagoChip(c.v.A)}${c.v.B !== 'Activo' ? `<span class="chip">${esc(c.v.B)}</span>` : ''}</div></button>`;
+    }).join('') : '<div class="vacio">No hay clientes con ese filtro.</div>'}</div>`;
+}
+function abrirCliente(n){ S.cli = n; S.vista = 'cliente'; render(); $('.scroll') && ($('.scroll').scrollTop = 0); }
+
+function vCliente(){
+  const c = cliente(S.cli); if (!c) { S.vista = 'clientes'; return vClientes(); }
+  const v = c.v, p = P.panel[v.A] || [], a = P.app[v.A], m = P.msgs[v.A];
+  const pagos = P.pagos.filter(x => x.cliente === v.A).sort((x, y) => (fecha(y.fecha) || 0) - (fecha(x.fecha) || 0)).slice(0, 8);
+  const tel = telWa(v.L), act = ACT[v.A];
+  const datos = [['Semana', p[3] ? p[3] + ' de ' + p[4] : '—'], ['Restan', p[5] || '—'], ['Fin estimado', p[6] || '—'], ['Entrenos esta semana', p[7] ? p[7] + ' de ' + (p[8] || '?') : '—'], ['Cumplimiento', p[9] || '—'], ['Pagado en el mes', (p[11] || '—') + (p[10] ? ' de ' + p[10] : '')]];
+  return `<div class="fila" style="gap:8px"><button class="btn sec mini" onclick="ir('clientes')">‹ Clientes</button></div>
+    <div class="fila" style="justify-content:space-between;flex-wrap:wrap;gap:12px">
+      <div><div class="h1">${esc(v.A)}</div><div class="fila" style="gap:6px;margin-top:6px;flex-wrap:wrap"><span class="chip ${v.B === 'Activo' ? 'ok' : ''}">${esc(v.B)}</span><span class="chip">${esc(v.C)}</span>${estadoPagoChip(v.A)}</div></div>
+      <div class="fila" style="flex-wrap:wrap;gap:8px">
+        ${v.G ? `<a class="btn sec mini" href="${esc(v.G)}" target="_blank" rel="noopener">Abrir planilla</a>` : ''}
+        ${a && a.link ? `<button class="btn sec mini" onclick="copiar('${esc(a.link)}','Link de la app copiado')">Copiar link app</button>` : ''}
+        ${tel ? `<a class="btn wa mini" href="https://wa.me/${tel}" target="_blank" rel="noopener">WhatsApp</a>` : ''}
+      </div></div>
+    ${p[14] ? `<div class="card" style="padding:12px 14px;color:var(--gold);font-size:14px">⚠ ${esc(p[14])}</div>` : ''}
+    <div class="kpis">${datos.map(([t, x]) => `<div class="card kpi"><div class="sub">${t}</div><b style="font-size:18px">${esc(x)}</b></div>`).join('')}</div>
+    <div class="grid2">
+      <div class="card" style="padding:16px;display:flex;flex-direction:column;gap:14px">
+        <div class="fila" style="justify-content:space-between"><div class="h2">Datos</div><button class="btn mini" id="guardarCli" onclick="guardarCliente(${c.fila})" disabled>Guardar cambios</button></div>
+        <div class="form">${CAMPOS.map(([col, t, tipo, ops]) => campo(col, t, tipo, ops, v[col])).join('')}</div>
+        <button class="btn sec mini" style="align-self:flex-start" onclick="checkinHoy(${c.fila})">Marcar check-in hoy</button>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:14px">
+        <div class="card" style="padding:16px;display:flex;flex-direction:column;gap:10px">
+          <div class="h2">Mensajes de WhatsApp</div>
+          ${tel && m ? `<div class="fila" style="flex-wrap:wrap;gap:6px">${MSGS.map(t => `<button class="btn ${String(m[2] || '').includes(t) ? 'wa' : 'sec'} mini" onclick="mensaje('${esc(v.A)}','${esc(t)}')">${esc(t)}</button>`).join('')}</div>
+            <div class="sub">En verde, los que corresponde mandar hoy. Podés revisar y editar el texto antes de abrir WhatsApp.</div>`
+          : `<div class="sub">Cargá el WhatsApp del alumno en Datos para poder mandarle mensajes.</div>`}
+        </div>
+        <div class="card" style="padding:16px;display:flex;flex-direction:column;gap:10px">
+          <div class="h2">Bloques</div>
+          <div class="sub">Planilla actual: ${v.G ? `<a href="${esc(v.G)}" target="_blank" rel="noopener">abrir</a>` : 'sin cargar'}${v.P ? ' · Próximo bloque creado: <b style="color:var(--txt)">' + esc(v.P) + '</b>' : ''}</div>
+          ${v.O === 'TRUE' ? `<div class="chip warn" style="align-self:flex-start">Creando el bloque nuevo… (hasta 1 minuto)</div>` : `<div class="fila" style="flex-wrap:wrap;align-items:flex-end"><label class="f" style="flex:1;min-width:160px">Inicio del bloque nuevo (opcional)<input class="in" type="date" id="iniBloque" value="${esc(aISO(v.N))}"></label>
+            <button class="btn" onclick="crearBloque(${c.fila})" ${v.G ? '' : 'disabled'}>Crear nuevo bloque</button></div>
+            <div class="sub">Si no elegís fecha, arranca al terminar el bloque actual (o el próximo lunes). Después abrí la planilla nueva y tocá Planilla › Activar planilla.</div>`}
+        </div>
+        <div class="card" style="padding:16px;display:flex;flex-direction:column;gap:10px">
+          <div class="fila" style="justify-content:space-between"><div class="h2">Pagos</div><button class="btn mini" onclick="registrarPago('${esc(v.A)}')">+ Registrar pago</button></div>
+          ${pagos.length ? `<div class="tabla"><table><tr><th>Fecha</th><th>Mes</th><th>Monto</th><th>Medio</th></tr>${pagos.map(x => `<tr><td>${esc(x.fecha)}</td><td>${esc(x.clave ? nombreMes(x.clave) : x.mes)}</td><td>${esc(x.monto)}</td><td>${esc(x.medio)}</td></tr>`).join('')}</table></div>` : '<div class="sub">Sin pagos registrados.</div>'}
+        </div>
+        <div class="card" style="padding:16px;display:flex;flex-direction:column;gap:10px">
+          <div class="fila" style="justify-content:space-between"><div class="h2">Entrenos en la app</div>${a && a.datos ? `<button class="btn sec mini" onclick="S.seg='${esc(v.A)}';ir('seg')">Ver detalle ›</button>` : ''}</div>
+          <div class="sub">${!a ? 'No tiene la app configurada (falta en la hoja APP).' : act ? (act.ult ? 'Última carga ' + haceDias(act.ult) + ' · ' + act.n + ' ejercicios cargados en el bloque' : 'Todavía no cargó nada en la app.') : 'Revisando…'}</div>
+        </div>
+      </div>
+    </div>`;
+}
+function campo(col, t, tipo, ops, val){
+  const id = 'c_' + col, on = `oninput="marcarCambio(this)" data-col="${col}" data-orig="${esc(tipo === 'fecha' ? aISO(val) : val)}"`;
+  if (tipo === 'sel') return `<label class="f">${t}<select class="in" id="${id}" ${on}>${ops.map(o => `<option ${o === val ? 'selected' : ''}>${o}</option>`).join('')}${val && !ops.includes(val) ? `<option selected>${esc(val)}</option>` : ''}</select></label>`;
+  if (tipo === 'area') return `<label class="f ancho">${t}<textarea class="in" id="${id}" ${on}>${esc(val)}</textarea></label>`;
+  if (tipo === 'fecha') return `<label class="f">${t}<input class="in" type="date" id="${id}" value="${esc(aISO(val))}" ${on}></label>`;
+  if (tipo === 'num') return `<label class="f">${t}<input class="in" inputmode="numeric" id="${id}" value="${esc(col === 'D' ? String(plata(val) || '') : val)}" ${on.replace(`data-orig="${esc(val)}"`, `data-orig="${esc(col === 'D' ? String(plata(val) || '') : val)}"`)}></label>`;
+  return `<label class="f ${tipo === 'url' ? 'ancho' : ''}">${t}<input class="in" ${tipo === 'tel' ? 'inputmode="tel"' : tipo === 'url' ? 'inputmode="url"' : ''} id="${id}" value="${esc(val)}" ${on}></label>`;
+}
+function marcarCambio(el){ el.classList.toggle('cambio', el.value !== el.dataset.orig); const b = $('#guardarCli'); if (b) b.disabled = !document.querySelector('.in.cambio'); }
+async function guardarCliente(fila){
+  fila = fila || (cliente(S.cli) || {}).fila; if (!fila) return toast('No encontré la fila del cliente', true);
+  const cambios = [...document.querySelectorAll('[data-col].cambio')];
+  if (!cambios.length) return;
+  const datos = [];
+  for (const el of cambios) {
+    let v = el.value.trim();
+    const col = el.dataset.col, tipo = (CAMPOS.find(x => x[0] === col) || [])[2];
+    if (tipo === 'fecha') v = deISO(v);
+    if (tipo === 'num' && v !== '') { const n = Number(v.replace(/\D/g, '')); if (!isFinite(n) || (col === 'E' && (n < 1 || n > 31))) { toast(col === 'E' ? 'El día de cobro va de 1 a 31' : 'Revisá la cuota: solo números', true); return; } v = String(n); }
+    if (tipo === 'url' && v && !/^https:\/\/docs\.google\.com\/spreadsheets\/d\//.test(v)) { toast('El link de la planilla tiene que ser de Google Sheets', true); return; }
+    if (tipo === 'txt' || tipo === 'area' || tipo === 'tel') v = v.replace(/^[=+\-@]/, "'$&");   // evita que se interprete como fórmula
+    datos.push(['CLIENTES!' + col + fila, [[v]]]);
+  }
+  const b = $('#guardarCli'); b.disabled = true; b.innerHTML = '<span class="cargando"></span>';
+  try { await escribir(PANEL_ID, datos); toast('✓ Guardado en el Panel'); await cargar(true); }
+  catch (e) { toast('No se pudo guardar: ' + e.message, true); b.disabled = false; b.textContent = 'Guardar cambios'; }
+}
+async function checkinHoy(fila){
+  try { await escribir(PANEL_ID, [['CLIENTES!J' + fila, [[hoyTxt()]]]]); toast('✓ Check-in marcado hoy'); await cargar(true); } catch (e) { toast(e.message, true); }
+}
+async function crearBloque(fila){
+  const c = P.clientes.find(x => x.fila === fila), ini = $('#iniBloque') ? deISO($('#iniBloque').value) : '';
+  modal(`<div class="h2">¿Crear el bloque nuevo de ${esc(c.v.A)}?</div>
+    <div class="sub" style="line-height:1.5">Se copia la plantilla madre en su carpeta con los ejercicios del bloque actual${ini ? ', arrancando el ' + esc(ini) : ''}. El Panel lo hace en menos de un minuto.</div>
+    <div class="fila" style="justify-content:flex-end"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn" data-cerrar id="okBloque">Crear bloque</button></div>`,
+    m => m.querySelector('#okBloque').onclick = async () => {
+      try { await escribir(PANEL_ID, [['CLIENTES!N' + fila, [[ini]]], ['CLIENTES!O' + fila, [[true]]]]); toast('Creando el bloque… te aviso cuando esté'); await cargar(true); esperarBloque(fila, c.v.P); }
+      catch (e) { toast('No se pudo pedir el bloque: ' + e.message, true); }
+    });
+}
+async function esperarBloque(fila, antes){
+  for (let i = 0; i < 18; i++) {
+    await new Promise(r => setTimeout(r, 10000));
+    try {
+      const [[r]] = await leer(PANEL_ID, ['CLIENTES!O' + fila + ':P' + fila]);
+      if (r && r[0] !== 'TRUE') { await cargar(true); const c = P.clientes.find(x => x.fila === fila); toast(c && c.v.P && c.v.P !== antes ? '✓ Bloque creado: ' + c.v.P : 'El Panel no pudo crear el bloque: mirá la nota en CLIENTES', !(c && c.v.P && c.v.P !== antes)); return; }
+    } catch (e) { return; }
+  }
+  toast('Sigue en proceso. Revisá en unos minutos.', true);
+}
+function nuevoCliente(){
+  modal(`<div class="h2">Nuevo cliente</div>
+    <div class="form">
+      <label class="f ancho">Nombre y apellido<input class="in" id="nNom"></label>
+      <label class="f">Servicio<select class="in" id="nServ">${SERV.map(s => `<option>${s}</option>`).join('')}</select></label>
+      <label class="f">Cuota mensual ($)<input class="in" id="nCuota" inputmode="numeric"></label>
+      <label class="f">WhatsApp<input class="in" id="nTel" inputmode="tel" placeholder="54 9 11 1234-5678"></label>
+      <label class="f">Cómo lo llamo<input class="in" id="nApodo"></label>
+      <label class="f ancho">Objetivo<input class="in" id="nObj"></label>
+      <label class="f ancho">Planilla actual (link, opcional)<input class="in" id="nLink" inputmode="url"></label>
+    </div>
+    <div class="sub">Queda como Activo, con fecha de alta hoy. La planilla y el link de la app se siguen armando como siempre.</div>
+    <div class="fila" style="justify-content:flex-end"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn" id="nOk">Agregar</button></div>`,
+    m => m.querySelector('#nOk').onclick = async () => {
+      const nom = m.querySelector('#nNom').value.trim();
+      if (!nom) return toast('Falta el nombre', true);
+      if (cliente(nom)) return toast('Ya existe un cliente con ese nombre', true);
+      const link = m.querySelector('#nLink').value.trim();
+      if (link && !/^https:\/\/docs\.google\.com\/spreadsheets\/d\//.test(link)) return toast('El link tiene que ser de Google Sheets', true);
+      const seg = t => String(t || '').replace(/^[=+\-@]/, "'$&");
+      const fila = [seg(nom), 'Activo', m.querySelector('#nServ').value, String(Number(m.querySelector('#nCuota').value.replace(/\D/g, '')) || ''), '', hoyTxt(), link, 'Nueva', seg(m.querySelector('#nObj').value), '', '', seg(m.querySelector('#nTel').value), seg(m.querySelector('#nApodo').value), '', false];
+      try { await agregar(PANEL_ID, 'CLIENTES!A:O', [fila]); m.remove(); toast('✓ Cliente agregado'); await cargar(true); abrirCliente(nom); }
+      catch (e) { toast('No se pudo agregar: ' + e.message, true); }
+    });
+}
+function copiar(t, msg){ (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast(msg || 'Copiado'), () => prompt('Copiá el link:', t)); }
+
+// ===================== MENSAJES =====================
+function textoMensaje(n, tipo){
+  const r = P.msgs[n] || [], pl = P.plantillas.find(x => x.titulo === tipo);
+  if (!pl) return '';
+  const vars = { nombre: r[12], link: r[14], cuota: r[15], vence: r[16], semana: r[17], semanas: r[18], restan: r[19] };
+  return pl.texto.replace(/\{(\w+)\}/g, (m, k) => vars[k] != null && vars[k] !== '' ? vars[k] : m);
+}
+function mensaje(n, tipo){
+  const tel = telWa((P.msgs[n] || [])[13] || (cliente(n) || { v: {} }).v.L);
+  if (!tel) return toast('Este alumno no tiene WhatsApp cargado', true);
+  modal(`<div class="h2">${esc(tipo)} · ${esc(n)}</div>
+    <textarea class="in" id="mTxt" style="min-height:200px">${esc(textoMensaje(n, tipo))}</textarea>
+    <div class="sub">Se abre WhatsApp con este texto; vos apretás enviar.</div>
+    <div class="fila" style="justify-content:flex-end"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn wa" id="mOk" data-cerrar>Abrir WhatsApp</button></div>`,
+    m => m.querySelector('#mOk').onclick = () => window.open('https://wa.me/' + tel + '?text=' + encodeURIComponent(m.querySelector('#mTxt').value), '_blank', 'noopener'));
+}
+
+// ===================== PAGOS =====================
+function vPagos(){
+  const k = S.mes;
+  const activos = P.clientes.filter(c => c.v.B === 'Activo');
+  const pagosMes = P.pagos.filter(p => p.clave === k);
+  const filas = activos.map(c => { const cuota = plata(c.v.D), pag = pagosMes.filter(p => p.cliente === c.v.A).reduce((a, p) => a + plata(p.monto), 0); return { c, cuota, pag, debe: Math.max(0, cuota - pag) }; }).sort((a, b) => b.debe - a.debe || a.c.v.A.localeCompare(b.c.v.A));
+  const tot = filas.reduce((a, f) => ({ cuota: a.cuota + f.cuota, pag: a.pag + f.pag, debe: a.debe + f.debe }), { cuota: 0, pag: 0, debe: 0 });
+  const otros = pagosMes.filter(p => !activos.find(c => c.v.A === p.cliente));
+  const mesAnt = k % 100 === 1 ? k - 89 : k - 1, mesSig = k % 100 === 12 ? k + 89 : k + 1;
+  return `${encabezado('Pagos', '', `<button class="btn mini" onclick="registrarPago()">+ Registrar pago</button>`)}
+    <div class="fila"><button class="btn sec mini" onclick="S.mes=${mesAnt};render()" aria-label="Mes anterior">‹</button><div class="h2" style="min-width:170px;text-align:center;text-transform:capitalize">${nombreMes(k)}</div><button class="btn sec mini" onclick="S.mes=${mesSig};render()" aria-label="Mes siguiente">›</button></div>
+    <div class="kpis"><div class="card kpi"><div class="sub">Esperado</div><b>${fmtPlata(tot.cuota)}</b></div><div class="card kpi"><div class="sub">Cobrado</div><b style="color:var(--ok)">${fmtPlata(pagosMes.reduce((a, p) => a + plata(p.monto), 0))}</b></div><div class="card kpi"><div class="sub">Falta cobrar</div><b style="color:var(--gold)">${fmtPlata(tot.debe)}</b></div><div class="card kpi"><div class="sub">Pagaron</div><b>${filas.filter(f => !f.debe && f.cuota).length} de ${filas.length}</b></div></div>
+    <div class="card" style="padding:6px 8px"><div class="tabla"><table class="cobros">
+      <tr><th>Cliente</th><th>Cuota</th><th>Pagado</th><th>Estado</th><th></th></tr>
+      ${filas.map(f => `<tr><td><a href="#" onclick="abrirCliente('${esc(f.c.v.A)}');return false" style="text-decoration:none;font-weight:600">${esc(f.c.v.A)}</a></td><td>${fmtPlata(f.cuota)}</td><td><span class="solo-mob">Pagó </span>${fmtPlata(f.pag)}<span class="solo-mob"> de ${fmtPlata(f.cuota)}</span></td>
+        <td>${!f.cuota ? '<span class="chip">Sin cuota</span>' : !f.debe ? '<span class="chip ok">Pagado</span>' : f.pag ? '<span class="chip warn">Debe ' + fmtPlata(f.debe) + '</span>' : '<span class="chip no">Pendiente</span>'}</td>
+        <td style="text-align:right">${f.debe ? `<button class="btn mini" onclick="registrarPago('${esc(f.c.v.A)}',${f.debe},${k})">Cobrar</button>` : ''}</td></tr>`).join('')}
+    </table></div></div>
+    <div class="card" style="padding:16px;display:flex;flex-direction:column;gap:8px"><div class="h2">Pagos registrados en ${nombreMes(k)}</div>
+      ${pagosMes.length ? `<div class="tabla"><table><tr><th>Fecha</th><th>Cliente</th><th>Monto</th><th>Medio</th><th>Nota</th></tr>${pagosMes.sort((a, b) => (fecha(b.fecha) || 0) - (fecha(a.fecha) || 0)).map(p => `<tr><td>${esc(p.fecha)}</td><td>${esc(p.cliente)}</td><td>${esc(p.monto)}</td><td>${esc(p.medio)}</td><td>${esc(p.nota)}</td></tr>`).join('')}</table></div>` : '<div class="sub">Todavía no hay pagos de este mes.</div>'}
+      ${otros.length ? `<div class="sub">Incluye ${otros.length} pago(s) de clientes que no están activos.</div>` : ''}
+    </div>`;
+}
+function registrarPago(n, monto, clave){
+  const c = n ? cliente(n) : null, k = clave || S.mes || P.clave;
+  const mesISO = Math.floor(k / 100) + '-' + String(k % 100).padStart(2, '0');
+  const hoy = new Date(), hoyISO = hoy.getFullYear() + '-' + String(hoy.getMonth() + 1).padStart(2, '0') + '-' + String(hoy.getDate()).padStart(2, '0');
+  modal(`<div class="h2">Registrar pago</div>
+    <div class="form">
+      <label class="f ancho">Cliente<select class="in" id="pCli">${P.clientes.filter(x => x.v.B !== 'Baja' || x.v.A === n).sort((a, b) => a.v.A.localeCompare(b.v.A)).map(x => `<option ${x.v.A === n ? 'selected' : ''} data-cuota="${plata(x.v.D)}">${esc(x.v.A)}</option>`).join('')}</select></label>
+      <label class="f">Monto ($)<input class="in" id="pMonto" inputmode="numeric" value="${monto || (c ? plata(c.v.D) : '') || ''}"></label>
+      <label class="f">Medio<select class="in" id="pMedio">${MEDIOS.map(x => `<option>${x}</option>`).join('')}</select></label>
+      <label class="f">Fecha de pago<input class="in" type="date" id="pFecha" value="${hoyISO}"></label>
+      <label class="f">Mes que paga<input class="in" type="month" id="pMes" value="${mesISO}"></label>
+      <label class="f ancho">Nota (opcional)<input class="in" id="pNota"></label>
+    </div>
+    <div class="fila" style="justify-content:flex-end"><button class="btn sec" data-cerrar>Cancelar</button><button class="btn" id="pOk">Guardar pago</button></div>`,
+    m => {
+      const sel = m.querySelector('#pCli');
+      if (!n) { sel.selectedIndex = -1; m.querySelector('#pMonto').value = ''; }
+      sel.onchange = () => { const o = sel.selectedOptions[0]; if (o) m.querySelector('#pMonto').value = o.dataset.cuota || ''; };
+      m.querySelector('#pOk').onclick = async () => {
+        const cli = sel.value, montoN = Number(m.querySelector('#pMonto').value.replace(/\D/g, '')), mes = m.querySelector('#pMes').value, f = deISO(m.querySelector('#pFecha').value);
+        if (!cli) return toast('Elegí el cliente', true);
+        if (!montoN) return toast('Falta el monto', true);
+        if (!f || !mes) return toast('Revisá las fechas', true);
+        const [yy, mm] = mes.split('-');
+        const b = m.querySelector('#pOk'); b.disabled = true; b.innerHTML = '<span class="cargando"></span>';
+        try {
+          await agregar(PANEL_ID, 'PAGOS!A:F', [[f, cli, '01/' + mm + '/' + yy, String(montoN), m.querySelector('#pMedio').value, m.querySelector('#pNota').value.replace(/^[=+\-@]/, "'$&")]]);
+          m.remove(); toast('✓ Pago de ' + cli + ' registrado'); await cargar(true);
+        } catch (e) { toast('No se pudo guardar: ' + e.message, true); b.disabled = false; b.textContent = 'Guardar pago'; }
+      };
+    });
+}
+
+// ===================== SEGUIMIENTO DEL ENTRENO =====================
+function vSeg(){
+  const conApp = P.clientes.filter(c => P.app[c.v.A] && P.app[c.v.A].datos && c.v.B !== 'Baja').sort((a, b) => a.v.A.localeCompare(b.v.A));
+  if (!S.seg && conApp.length) S.seg = conApp[0].v.A;
+  const d = SEG[S.seg];
+  if (S.seg && !d) cargarSeg(S.seg);
+  return `${encabezado('Entrenos', 'Lo que cargan los alumnos en la app')}
+    <div class="tabs">${conApp.map(c => { const a = ACT[c.v.A]; return `<button class="${S.seg === c.v.A ? 'on' : ''}" onclick="S.seg='${esc(c.v.A)}';S.segSem=null;render()">${esc(c.v.A)}${a && a.ult ? ' · ' + haceDias(a.ult) : ''}</button>`; }).join('')}</div>
+    ${!d ? '<div class="vacio"><span class="cargando"></span></div>' : d.error ? `<div class="vacio">No se pudo leer: ${esc(d.error)}<br><br><button class="btn" onclick="delete SEG['${esc(S.seg)}'];render()">Reintentar</button></div>` : d.vacio ? '<div class="vacio">Todavía no hay datos de la app para este alumno. Aparecen cuando la app publica su planilla (cada minuto si cargó algo, o cada 6 horas).</div>' : segDetalle(d)}`;
+}
+async function cargarSeg(n){
+  SEG[n] = null;
+  const c = cliente(n), a = P.app[n];
+  try {
+    const [[chunks], [reg]] = await Promise.all([leer(a.datos, ['A1:A50']).then(x => [x[0]]), idPlanilla(c) ? leer(idPlanilla(c), ['APP_REGISTRO!A2:K400']).then(x => [x[0]]) : Promise.resolve([[]])]);
+    const txt = (chunks || []).map(r => String(r[0] || '').replace(/^~/, '')).join('');
+    if (!txt.trim()) { SEG[n] = { vacio: true }; if (S.vista === 'seg' && S.seg === n) render(); return; }
+    const plan = JSON.parse(txt);
+    const notas = {}; const lista = [];
+    reg.forEach(r => { const k = r[0] + '|' + r[1] + '|' + r[2]; if (r[7]) notas[k] = r[7]; lista.push({ w: +r[0], d: +r[1], fila: +r[2], hecho: r[3] === 'TRUE', no: r[10] === 'NO', com: r[7] || '', cuando: fechaHora(r[8]) }); });
+    SEG[n] = { plan, notas, lista };
+  } catch (e) { SEG[n] = { error: e.message }; }
+  if (S.vista === 'seg' && S.seg === n) render();
+}
+function segDetalle(d){
+  const D = d.plan, sems = D.semanas || 6;
+  let wAct = 1; for (let w = 1; w <= sems; w++) if (D.dias.some(x => !x.hechos[w - 1])) { wAct = w; break; }
+  const w = S.segSem || wAct;
+  const nombreEj = {}; D.dias.forEach(dd => dd.ejercicios.forEach(e => nombreEj[dd.n + '|' + e.fila] = e.cod + ' · ' + e.nombre));
+  const notasRec = d.lista.filter(x => x.com).sort((a, b) => b.cuando - a.cuando).slice(0, 8);
+  const dias = D.dias.map(dd => {
+    const ejs = dd.ejercicios.map(e => {
+      const g = (e.registro || {})[w] || {}, com = d.notas[w + '|' + dd.n + '|' + e.fila], pl = e.semanas[w - 1] || {};
+      const est = g.estado === 'no' ? ['✕', 'var(--nobg)', 'var(--no)'] : g.hecho ? ['✓', 'var(--okbg)', 'var(--ok)'] : ['', '#262B30', 'var(--mute)'];
+      const real = g.pc ? 'Peso corporal' : (g.series && g.series.length) ? g.series.filter(s => s.hecha).map(s => (s.peso || s.ph || '—') + (s.reps2 ? '×' + s.reps2 : '')).join(' · ') || '—' : (g.peso || (g.hecho ? (pl.p || '') + ' (sugerido)' : '')) + (g.reps ? ' × ' + g.reps : '');
+      return `<div class="ej"><span class="punto" style="background:${est[1]};color:${est[2]}">${est[0]}</span>
+        <div style="flex:1;min-width:0"><div style="font-weight:600;font-size:14px">${esc(e.cod)} · ${esc(e.nombre)}</div>
+          <div class="sub" style="margin-top:2px">Plan: ${esc(pl.s)}×${esc(pl.r)}${pl.p ? ' · ' + esc(pl.p) + ' kg' : ''}${real ? ' · <span style="color:var(--txt)">Hizo: ' + esc(real) + '</span>' : ''}</div>
+          ${com ? `<div style="font-size:13px;color:${g.estado === 'no' ? 'var(--no)' : 'var(--gold)'};margin-top:4px">💬 ${esc(com)}</div>` : ''}</div></div>`;
+    }).join('');
+    const hechos = dd.ejercicios.filter(e => ((e.registro || {})[w] || {}).hecho).length;
+    return `<div class="card" style="padding:14px 16px"><div class="fila" style="justify-content:space-between"><div class="h2">Día ${dd.n}</div>
+      ${dd.hechos[w - 1] ? '<span class="chip ok">Día completado</span>' : `<span class="chip">${hechos} de ${dd.ejercicios.length}</span>`}</div>${ejs}</div>`;
+  }).join('');
+  return `<div class="fila" style="flex-wrap:wrap;justify-content:space-between">
+      <div class="tabs">${Array.from({ length: sems }, (_, i) => i + 1).map(k => `<button class="${k === w ? 'on' : ''}" onclick="S.segSem=${k};render()">Sem ${k}${k === wAct ? ' •' : ''}</button>`).join('')}</div>
+      <button class="btn sec mini" onclick="delete SEG['${esc(S.seg)}'];render()">↻ Recargar</button></div>
+    ${notasRec.length ? `<div class="card" style="padding:14px 16px;display:flex;flex-direction:column;gap:6px"><div class="h2">Notas recientes</div>${notasRec.map(x => `<div style="font-size:14px"><span class="sub">S${x.w} D${x.d} · ${esc(nombreEj[x.d + '|' + x.fila] || '')} · ${haceDias(x.cuando)}:</span> <span style="color:${x.no ? 'var(--no)' : 'var(--gold)'}">${esc(x.com)}</span></div>`).join('')}</div>` : ''}
+    <div class="grid2">${dias}</div>`;
+}
+
+iniciarGoogle();
+</script>
+</body>
+</html>
