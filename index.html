@@ -70,6 +70,11 @@ button,input,label,textarea,a{touch-action:manipulation}
 .seg button.on{background:#2E343A;color:var(--txt)}
 .q{width:30px;height:30px;border-radius:15px;border:1px solid var(--line2);background:transparent;color:var(--sub);font-weight:700;font-size:13px;display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;margin-left:4px;padding:0}
 .tag-no{display:inline-flex;align-items:center;gap:4px;color:var(--no);font-size:13px;font-weight:600}
+.desc{position:fixed;left:16px;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));max-width:448px;margin:0 auto;padding:10px 12px 10px 16px;border-radius:16px;background:#1C2A3A;color:#F2F4F5;display:none;align-items:center;gap:10px;z-index:20;box-shadow:0 8px 30px rgba(0,0,0,.5)}
+.desc.show{display:flex}.desc.fin{background:#C8F25A;color:#0F1113;justify-content:center;min-height:60px}
+.tut{position:fixed;inset:0;z-index:50}
+.tut-luz{position:absolute;border-radius:16px;box-shadow:0 0 0 3000px rgba(5,6,7,.78);outline:3px solid #C8F25A;outline-offset:2px;pointer-events:none}
+.tut-card{position:absolute;left:16px;right:16px;max-width:448px;margin:0 auto;background:#F2F4F5;color:#0F1113;border-radius:20px;padding:18px;display:flex;flex-direction:column;gap:10px;box-shadow:0 12px 40px rgba(0,0,0,.5)}
 </style>
 </head>
 <body>
@@ -232,7 +237,9 @@ function mandarCola(todo){
   const ahora = Date.now();
   const listos = pend().filter(p => (!p.enviadoEn && (todo || p.salir <= ahora)) || (p.enviadoEn && ahora - p.enviadoEn > REENVIAR_TRAS));
   Promise.all(listos.map(p => postear(p).then(() => { cambiarItem(p.id, x => x.enviadoEn = Date.now()); return true; }, () => false)))
-    .then(r => { mandando = false; if (r.includes(false)) estadoRed(true); else estadoRed(); });
+    .then(r => { mandando = false; if (r.includes(false)) estadoRed(true); else estadoRed();
+      const prox = pend().filter(p => !p.enviadoEn).map(p => p.salir).sort((a, b) => a - b)[0];
+      if (prox) { clearTimeout(enviar.h); enviar.h = setTimeout(mandarCola, Math.max(50, prox - Date.now() + 50)); } });
 }
 // Saca de la cola lo que el backend ya procesó
 function podarCola(d){
@@ -399,105 +406,106 @@ function nav(){
   const b = (v, ic, t) => { const on = S.vista === v || (v === 'hoy' && S.vista === 'ej'); return `<button class="${on ? 'on' : ''}" ${on ? 'aria-current="page"' : ''} onclick="ir('${v}')">${ic}${t}</button>`; };
   return `<nav class="nav">${b('inicio', I.home, 'Inicio')}${b('hoy', I.dumb, 'Entreno')}${b('progreso', I.chart, 'Progreso')}</nav>`;
 }
-function ir(v){ if (S.vista === 'ej' && v !== 'ej') { guardarBorradores(); S.video = ''; } S.vista = v; render(); }
+function ir(v){ if (S.vista === 'ej' && v !== 'ej') { guardarBorradores(); S.video = ''; } S.vista = v; render(); pintarDescanso(); if (v === 'hoy') primeraVez(); }
+
+// Colores por bloque (A, B, C…): siempre el mismo color para la misma letra
+const BCOL = { A: '#C8F25A', B: '#5AD2F2', C: '#F2A65A', D: '#B79BFF', E: '#FF8AC8', F: '#7FE0C4' };
+const BFON = { A: '#171B12', B: '#11191C', C: '#1C1712', D: '#17141F', E: '#1F1419', F: '#121C19' };
+const colB = L => BCOL[L] || '#C9CFD4', fonB = L => BFON[L] || '#17191C';
+function notaProfe(w, d){ const n = D.notasProfe || {}; return n[w + '|' + d] || n['0|' + d] || ''; }
+function pesoLista(e, w){
+  const g = reg(e, w), lastre = conLastre(e);
+  if (g.pc) return 'Peso corporal';
+  let p = g.hecho ? pesoUsado(e, w) : null;
+  p = p != null ? fmt(p) : (g.peso !== '' && g.peso != null ? g.peso : sugerido(e, w).txt);
+  if (!p) return '';
+  return (lastre && !/^\+/.test(p) ? '+' : '') + p + (/kg/i.test(p) ? '' : ' kg');
+}
+// «Empezar»: primero la encuesta (salteable), salvo que ya la haya respondido o salteado
+function empezar(w, d){
+  S.semana = w; S.dia = d;
+  if (encHecha(w, d)) return ir('hoy');
+  S.enc = {}; ir('encuesta');
+}
 
 function vInicio(){
   const hoy = new Date();
   const pr = proximo(), w = semActual();
-  const hechosSem = D.dias.filter(d => d.hechos[w - 1]).length;
-  const segs = Array.from({ length: D.semanas }, (_, i) => `<div style="height:6px;border-radius:3px;background:${i < w - 1 ? 'var(--acc)' : i === w - 1 ? 'rgba(200,242,90,.5)' : 'var(--line2)'}"></div>`).join('');
-  const dias = D.dias.map(d => {
-    const ok = d.hechos[w - 1], esHoy = !!pr && pr.w === w && d.n === pr.d;
-    return `<button onclick="S.semana=${w};S.dia=${d.n};ir('hoy')" style="flex:1;border:0;display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 0;border-radius:12px;background:${esHoy ? '#262B30' : 'transparent'};color:var(--sub);font-size:11px">Día ${d.n}
-      <span style="width:26px;height:26px;border-radius:13px;display:flex;align-items:center;justify-content:center;background:${ok ? 'var(--acc)' : esHoy ? 'var(--txt)' : 'var(--line2)'};color:var(--bg);font-weight:700">${ok ? '✓' : esHoy ? '•' : ''}</span></button>`;
-  }).join('');
-  // 1RM destacado: el ejercicio con más mejora
-  let mejor = null;
-  D.dias.forEach(d => d.ejercicios.forEach(e => {
-    const pts = e.reales.map((p, i) => rmDe(e, i + 1)).filter(x => x);
-    if (pts.length) { const x = { nombre: e.nombre, rm: pts[pts.length - 1], mej: pts[pts.length - 1] - pts[0] }; if (!mejor || x.rm > mejor.rm) mejor = x; }
-  }));
-  const tot = D.semanas * D.dias.length, hechos = D.dias.reduce((a, d) => a + d.hechos.slice(0, w).filter(Boolean).length, 0);
   const rch = racha();
   const semListo = !D.dias.some(d => !d.hechos[w - 1]);
-  return `<div class="scroll" style="padding:24px 20px 16px;display:flex;flex-direction:column;gap:18px">
-    <div style="display:flex;justify-content:space-between;align-items:center">
-      <div><div style="font-size:13px;color:var(--sub)">${DSEM[hoy.getDay()]} ${hoy.getDate()} de ${MESES[hoy.getMonth()]}</div>
-      <h1 class="h1" style="font-size:28px;margin-top:4px">Hola, ${esc(D.alumno)}</h1></div>
-      <div style="width:44px;height:44px;border-radius:22px;background:#1F2327;display:flex;align-items:center;justify-content:center;font:600 16px 'Space Grotesk',system-ui,sans-serif;color:var(--acc)">${esc((D.alumno || '?')[0])}</div>
+  const dias = D.dias.map(d => {
+    const ok = d.hechos[w - 1], esHoy = !!pr && pr.w === w && d.n === pr.d;
+    return `<button onclick="S.semana=${w};S.dia=${d.n};ir('hoy')" aria-label="Día ${d.n}${ok ? ', hecho' : ''}" style="flex:1;min-height:56px;border-radius:14px;border:2px solid ${ok ? 'var(--acc)' : esHoy ? 'var(--txt)' : 'var(--line2)'};background:${ok ? 'var(--acc)' : 'var(--bg)'};color:${ok ? 'var(--bg)' : esHoy ? 'var(--txt)' : 'var(--mute)'};font-weight:700;font-size:15px;display:flex;align-items:center;justify-content:center;gap:4px">${ok ? I.check.replace('stroke-width="3"', 'stroke-width="3" stroke="currentColor"') : ''}D${d.n}</button>`;
+  }).join('');
+  const letras = pr ? bloquesDe(diaData(pr.d)).map(b => `<span style="width:34px;height:34px;border-radius:10px;background:var(--bg);color:${colB(b.letra)};font:700 15px 'Space Grotesk',system-ui,sans-serif;display:flex;align-items:center;justify-content:center">${esc(b.letra)}</span>`).join('') : '';
+  return `<div class="scroll" style="padding:24px 20px 16px;display:flex;flex-direction:column;gap:20px">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start">
+      <div><div style="font-size:14px;color:var(--sub)">${DSEM[hoy.getDay()]} ${hoy.getDate()} de ${MESES[hoy.getMonth()]}</div>
+      <h1 class="h1" style="font-size:32px;margin-top:4px">Hola, ${esc(D.alumno)}</h1></div>
+      <button class="q" style="width:44px;height:44px;border-radius:22px;font-size:17px;margin:0" aria-label="Cómo se usa" onclick="tutorial()">?</button>
     </div>
-    <div class="card" style="padding:18px;display:flex;flex-direction:column;gap:14px">
-      <div style="display:flex;justify-content:space-between;align-items:baseline"><span class="lbl">${D.bloque ? 'Bloque ' + esc(D.bloque) : 'Tu bloque'}</span><span style="font-size:13px;color:var(--sub)">Semana <b style="color:var(--txt)">${w}</b> de ${D.semanas}</span></div>
-      <div style="display:grid;grid-template-columns:repeat(${D.semanas},1fr);gap:6px">${segs}</div>
-      <div style="display:flex;gap:6px">${dias}</div>
-      <span style="font-size:13px;color:var(--sub)">Entrenaste ${hechosSem} de ${D.dias.length} días esta semana</span>
+    ${pr ? `<button onclick="empezar(${pr.w},${pr.d})" style="text-align:left;border:0;background:${semListo ? 'var(--card)' : 'var(--acc)'};color:${semListo ? 'var(--txt)' : 'var(--bg)'};border-radius:24px;padding:24px;display:flex;flex-direction:column;gap:16px">
+      <span style="font-size:13px;font-weight:700;letter-spacing:1px">${semListo ? 'LO PRÓXIMO' : 'HOY TOCA'}</span>
+      <span style="font:700 48px/1 'Space Grotesk',system-ui,sans-serif">Día ${pr.d}${pr.w !== w ? `<span style="font-size:20px"> · semana ${pr.w}</span>` : ''}</span>
+      <span style="display:flex;gap:6px;align-items:center">${letras}<span style="margin-left:6px;font-size:15px;font-weight:600">${diaData(pr.d).ejercicios.length} ejercicios</span></span>
+      <span style="height:52px;border-radius:16px;background:${semListo ? 'var(--acc)' : 'var(--bg)'};color:${semListo ? 'var(--bg)' : 'var(--txt)'};font:700 17px 'Space Grotesk',system-ui,sans-serif;display:flex;align-items:center;justify-content:center;gap:8px">Empezar ${I.right}</span>
+    </button>` : `<div class="card" style="padding:22px;font-size:16px;line-height:1.4">¡Terminaste el bloque completo! Nico te va a pasar el próximo.</div>`}
+    ${semListo && pr ? `<div style="font-size:15px;color:var(--acc);font-weight:600;padding:0 4px">¡Semana ${w} al día! Descansá bien.</div>` : ''}
+    <div class="card" style="padding:18px 20px;display:flex;flex-direction:column;gap:14px">
+      <div style="display:flex;justify-content:space-between;align-items:baseline"><span style="font-size:16px;font-weight:700">Semana ${w}</span><span style="font-size:14px;color:var(--sub)">de ${D.semanas}</span></div>
+      <div style="display:flex;gap:8px">${dias}</div>
     </div>
-    ${semListo ? `<div class="card" style="padding:18px;font-size:15px;line-height:1.4">${pr ? '¡Semana ' + w + ' al día! Descansá bien.' : '¡Terminaste el bloque completo! 🎉 Nico te va a pasar el próximo.'}</div>` : ''}
-    ${pr ? `<button onclick="S.semana=${pr.w};S.dia=${pr.d};ir('hoy')" style="text-align:left;border:0;background:${semListo ? 'var(--card)' : 'var(--acc)'};color:${semListo ? 'var(--txt)' : 'var(--bg)'};border-radius:20px;padding:20px;display:flex;justify-content:space-between;align-items:center">
-      <div style="display:flex;flex-direction:column;gap:6px"><span style="font-size:12px;font-weight:600;letter-spacing:1px;text-transform:uppercase;opacity:.75">${semListo ? 'Lo próximo' : 'Te toca'}</span>
-      <span style="font:700 24px 'Space Grotesk',system-ui,sans-serif">Día ${pr.d}${pr.w !== w ? ' · semana ' + pr.w : ''}</span><span style="font-size:14px;opacity:.8">${diaData(pr.d).ejercicios.length} ejercicios</span></div>
-      <span style="width:48px;height:48px;border-radius:24px;background:${semListo ? 'var(--acc)' : 'var(--bg)'};color:${semListo ? 'var(--bg)' : 'var(--acc)'};display:flex;align-items:center;justify-content:center">${I.play}</span></button>` : ''}
-    <div class="card" style="padding:14px 16px;display:flex;align-items:center;gap:14px">
-      <span style="width:44px;height:44px;border-radius:22px;background:var(--firebg);color:var(--fire);display:flex;align-items:center;justify-content:center">${I.fire}</span>
-      <div style="flex:1"><div style="font:700 17px 'Space Grotesk',system-ui,sans-serif">${rch ? 'Racha de ' + rch + ' semana' + (rch > 1 ? 's' : '') : 'Arrancá tu racha'}</div>
-      <div style="font-size:12px;color:var(--sub)">${rch ? 'Cumpliste todos tus días. ¡No la cortes!' : 'Completá todos los días de la semana.'}</div></div>
-    </div>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
-      <button class="card" onclick="explicar('1rm')" style="padding:16px;text-align:left;border:0;color:var(--txt)"><div style="font-size:12px;color:var(--sub)">1RM estimado <span class="q" style="width:20px;height:20px;font-size:11px">?</span></div><div style="font:700 22px 'Space Grotesk',system-ui,sans-serif;margin:4px 0">${mejor ? fmt(mejor.rm) + ' kg' : '—'}</div><div style="font-size:12px;color:var(--acc)">${mejor ? esc(mejor.nombre.toLowerCase()) + (mejor.mej > 0.4 ? ' · +' + fmt(mejor.mej) + ' kg' : '') : 'cargá tus pesos'}</div></button>
-      <div class="card" style="padding:16px"><div style="font-size:12px;color:var(--sub)">Días entrenados</div><div style="font:700 22px 'Space Grotesk',system-ui,sans-serif;margin:4px 0">${hechos}/${tot}</div><div style="font-size:12px;color:var(--sub)">del bloque</div></div>
-    </div>
+    <div style="display:flex;align-items:center;gap:12px;padding:0 4px;color:var(--fire)">${I.fire}<span style="font-size:15px;color:var(--soft)">${rch ? 'Racha: <b style="color:var(--fire)">' + rch + ' semana' + (rch > 1 ? 's' : '') + '</b>' : 'Completá la semana para arrancar tu racha'}</span></div>
   </div>${nav()}`;
 }
 
 function vHoy(){
   const w = S.semana, dd = diaData(S.dia);
   const hechos = dd.ejercicios.filter(e => reg(e, w).hecho).length;
-  const diasBtns = D.dias.map(d => `<button class="chip ${d.n === S.dia ? 'on' : ''}" style="flex:1;padding:0 6px" aria-label="Día ${d.n}" onclick="S.dia=${d.n};render()">${D.dias.length > 4 ? 'D' : 'Día '}${d.n}</button>`).join('');
+  const diasBtns = D.dias.map(d => `<button class="chip ${d.n === S.dia ? 'on' : ''}" style="flex:1;padding:0 6px" aria-label="Día ${d.n}" onclick="S.dia=${d.n};render()">D${d.n}</button>`).join('');
   const wAct = semActual();
-  const aviso = w === wAct ? '' : `<div class="aviso" role="status">${w > wAct ? 'Estás adelantando la semana ' + w : 'Estás viendo la semana ' + w + ' (ya pasó)'}. Tu semana actual es la ${wAct}.<button onclick="S.semana=${wAct};render()">Ir a la ${wAct}</button></div>`;
-  const cards = dd.ejercicios.map((e, i) => {
-    const g = reg(e, w), sug = sugerido(e, w), pl = e.semanas[w - 1] || {}, met = metodo(e, w), ser = porSeries(e, w);
-    const rec = recordDe(e, w);
-    return `<div class="card" style="padding:12px;display:flex;flex-direction:column;gap:8px;background:${g.hecho ? '#161A14' : g.estado === 'no' ? '#1C1617' : 'var(--card)'};border:1px solid ${rec ? '#5A4A1E' : g.hecho ? '#2C3A1C' : g.estado === 'no' ? '#3A2224' : 'transparent'}">
-      <div style="display:flex;gap:10px;align-items:center">
-        <span style="font:700 12px 'Space Grotesk',system-ui,sans-serif;color:var(--sub);width:20px">${esc(e.cod)}</span>
-        <button onclick="abrirEj(${i})" style="flex:1;min-width:0;text-align:left;border:0;background:none;color:var(--txt);padding:0">
-          <div style="font-size:15px;font-weight:600;line-height:1.3">${esc(e.nombre)} <span style="color:var(--acc)">${I.play}</span></div>
-          <div style="font-size:13px;color:var(--soft);margin-top:3px">${esc(pl.s)} x ${esc(pl.r)}${pl.rir !== '' ? ' · RIR ' + esc(pl.rir) : ''}${met ? ' · <b style="color:var(--met);font-weight:600">' + esc(met) + '</b>' : ''}</div>
+  const aviso = w === wAct ? '' : `<div class="aviso" role="status">${w > wAct ? 'Semana adelantada' : 'Semana que ya pasó'}<button onclick="S.semana=${wAct};render()">Ir a la ${wAct}</button></div>`;
+  const nota = notaProfe(w, dd.n);
+  const idx = e => dd.ejercicios.indexOf(e);
+  const bloques = bloquesDe(dd).map((b, k) => {
+    const c = colB(b.letra), n = b.ejercicios.filter(e => reg(e, w).hecho).length;
+    const filas = b.ejercicios.map(e => {
+      const i = idx(e), g = reg(e, w), pl = e.semanas[w - 1] || {}, met = metodo(e, w), rec = recordDe(e, w), no = g.estado === 'no';
+      const peso = pesoLista(e, w);
+      return `<div class="fila-ej" style="display:flex;align-items:center;gap:12px;padding:14px;border-top:1px solid #262B30;background:${g.hecho ? '#1E2A16' : no ? '#2A1A1C' : 'transparent'}">
+        <button onclick="abrirEj(${i})" style="flex:1;min-width:0;text-align:left;border:0;background:none;padding:0;color:var(--txt);display:flex;flex-direction:column;gap:6px">
+          <span style="font-size:16px;font-weight:700;line-height:1.25;color:${g.hecho ? 'var(--sub)' : 'var(--txt)'}"><span style="color:${c}">${esc(e.cod)}</span>&nbsp; ${esc(e.nombre)}</span>
+          <span style="display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;font-size:15px;color:${g.hecho ? 'var(--mute)' : 'var(--soft)'}">${no ? '<span class="tag-no">✕ No lo hice</span>' : `${peso ? `<b style="font-weight:700">${esc(peso)}</b> ·` : ''} ${esc(pl.s)} × ${esc(pl.r)}`}${met && !no ? `<span style="padding:2px 8px;border-radius:8px;background:#2A2340;color:var(--met);font-size:12px;font-weight:700">${esc(metCorto(met))}</span>` : ''}${rec ? `<span style="color:var(--gold);display:inline-flex">${I.trophy}</span>` : ''}</span>
         </button>
-        <button class="tick ${g.hecho ? 'on' : ''}" aria-pressed="${!!g.hecho}" aria-label="Marcar ${esc(e.nombre)} como hecho" onclick="tildar(${i})">${I.check}</button>
-      </div>
-      <div style="margin-left:30px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-        ${g.estado === 'no' ? `<span class="tag-no">✕ No lo hice</span>`
-        : (ser || g.porSerie) ? `<button onclick="abrirEj(${i})" style="height:44px;padding:0 12px;border-radius:12px;border:0;background:var(--metbg);color:var(--met);font-weight:600;font-size:13px;display:flex;align-items:center;gap:4px">Cargar serie por serie ${I.chev}</button>`
-        : g.pc ? `<button onclick="abrirEj(${i})" style="height:44px;padding:0 12px;border-radius:12px;border:0;background:#22272C;color:var(--soft);font-weight:600;font-size:13px">Peso corporal</button>`
-        : `<label class="campo ${g.peso !== '' && g.peso != null ? 'lleno' : ''}"><input inputmode="decimal" maxlength="6" aria-label="Peso real (sugerido ${esc(sug.txt || '—')})" placeholder="${esc(sug.txt || '—')}" value="${esc(g.peso == null ? '' : g.peso)}" oninput="${SAN}" onchange="cambiarPeso(${i}, this.value, this)"><span>kg</span></label>
-           <label class="campo ${g.reps !== '' && g.reps != null ? 'lleno' : ''}"><input style="width:30px" inputmode="numeric" maxlength="3" aria-label="Reps hechas" placeholder="${esc(reps1(pl.r) || '')}" value="${esc(g.reps == null ? '' : g.reps)}" oninput="${SANR}" onchange="cambiarReps(${i}, this.value, this)"><span>reps</span></label>`}
-      </div>
-      ${g.estado === 'no' && (g.comentario || g.nota) ? `<div style="margin-left:30px;font-size:13px;color:var(--no)">${g.comentario ? esc(g.comentario) : 'Le dejaste el motivo a Nico'}</div>` : ''}
-      ${rec ? `<div class="rec" style="margin-left:30px">${I.trophy}${esc(rec)}</div>` : ''}
-    </div>`;
+        <button class="tick ${g.hecho ? 'on' : ''}" style="width:48px;height:48px;border-radius:24px" aria-pressed="${!!g.hecho}" aria-label="Marcar ${esc(e.nombre)} como hecho" onclick="tildar(${i})">${I.check}</button>
+      </div>`;
+    }).join('');
+    return `<section style="border-radius:20px;background:${fonB(b.letra)};overflow:hidden;flex-shrink:0">
+      <div class="bloque-cab" style="display:flex;align-items:center;gap:10px;padding:12px 14px;background:${c};color:var(--bg)"><span style="font:700 18px 'Space Grotesk',system-ui,sans-serif">Bloque ${esc(b.letra)}</span><span style="margin-left:auto;font-size:13px;font-weight:700">${n === b.ejercicios.length ? 'Listo ✓' : n + ' de ' + b.ejercicios.length}</span></div>
+      ${filas}</section>`;
   }).join('');
   const listo = dd.hechos[w - 1];
-  return `<div style="padding:16px 16px 10px;display:flex;flex-direction:column;gap:12px;border-bottom:1px solid var(--line)">
-      <div style="display:flex;align-items:center;gap:12px">
+  return `<div style="padding:16px 16px 10px;display:flex;flex-direction:column;gap:12px">
+      <div style="display:flex;align-items:center;gap:10px">
         <button class="flecha" aria-label="Semana anterior" onclick="cambiarSemana(-1)" ${w <= 1 ? 'disabled' : ''}>‹</button>
-        <div style="flex:1;text-align:center"><h1 class="h1" style="font-size:22px">Día ${dd.n} · Semana ${w}</h1>
-          <span style="font-size:13px;color:var(--sub)">${hechos} de ${dd.ejercicios.length} hechos · semana ${w} de ${D.semanas}</span></div>
+        <div style="flex:1;text-align:center"><h1 class="h1" style="font-size:24px">Día ${dd.n}</h1><span style="font-size:14px;color:var(--sub)">Semana ${w} de ${D.semanas}</span></div>
         <button class="flecha" aria-label="Semana siguiente" onclick="cambiarSemana(1)" ${w >= D.semanas ? 'disabled' : ''}>›</button>
+        <span style="font:700 20px 'Space Grotesk',system-ui,sans-serif;min-width:44px;text-align:right">${hechos}<span style="color:var(--mute)">/${dd.ejercicios.length}</span></span>
       </div>
       ${aviso}
       ${D.dias.length > 1 ? `<div style="display:flex;gap:8px">${diasBtns}</div>` : ''}
-      <div style="height:6px;border-radius:3px;background:var(--line);overflow:hidden"><div style="height:6px;background:var(--acc);width:${Math.round(hechos / Math.max(1, dd.ejercicios.length) * 100)}%"></div></div>
     </div>
-    <div class="scroll" style="padding:12px 16px;display:flex;flex-direction:column;gap:8px">
-      ${dd.ejercicios.length ? `${ayudaVista() ? '' : `<div class="card" style="padding:10px 12px;display:flex;gap:10px;align-items:flex-start"><span style="font-size:12.5px;color:var(--soft);line-height:1.45;flex:1">Tocá el tilde cuando termines cada ejercicio. El número <span style="color:var(--mute)">gris</span> es lo sugerido; si hiciste otro peso o reps, escribilo y queda en <span style="color:var(--acc)">verde</span>. Tocá el nombre para ver el video y más opciones.</span><button class="mini" style="min-height:36px;flex-shrink:0" onclick="cerrarAyuda()">Entendido</button></div>`}${cards}` : '<div class="vacio">Este día no tiene ejercicios cargados.</div>'}
+    <div class="scroll" style="padding:4px 16px 16px;display:flex;flex-direction:column;gap:14px">
+      ${nota ? `<div style="display:flex;gap:12px;align-items:flex-start;padding:14px;border-radius:18px;background:var(--txt);color:var(--bg);flex-shrink:0"><span style="width:36px;height:36px;border-radius:18px;background:var(--bg);color:var(--acc);font:700 15px 'Space Grotesk',system-ui,sans-serif;display:flex;align-items:center;justify-content:center;flex-shrink:0">N</span><div><div style="font-size:12px;font-weight:700;color:#59616A">TU PROFE</div><div style="font-size:15px;line-height:1.35;white-space:pre-line">${esc(nota)}</div></div></div>` : ''}
+      ${dd.ejercicios.length ? bloques : '<div class="vacio">Este día no tiene ejercicios cargados.</div>'}
     </div>
-    <div style="padding:12px 16px;background:var(--card2);border-top:1px solid var(--line)">
+    <div style="padding:12px 16px;background:var(--card2);border-top:1px solid var(--line)" id="pieDia">
       ${listo ? `<div style="display:flex;gap:8px;align-items:center"><div style="flex:1;height:54px;border-radius:16px;background:#1E2A16;color:var(--acc);font:700 16px 'Space Grotesk',sans-serif;display:flex;align-items:center;justify-content:center">Día completado ✓</div><button class="mini" style="height:54px" onclick="desmarcarDia()">Desmarcar</button></div>`
-        : `<button class="btnp" onclick="terminarDia()">Terminé el día</button>`}
+        : `<button class="btnp" id="btnFin" style="height:56px;font-size:17px;${hechos === dd.ejercicios.length ? '' : 'background:#23272B;color:var(--soft)'}" onclick="terminarDia()">Terminé el día</button>`}
     </div>${nav()}`;
 }
+// Nombre corto del método para la etiqueta
+function metCorto(m){ const u = String(m).toUpperCase(); if (/TOP SET \+ BACK/.test(u)) return 'Top set'; if (/TOP SET \+ GIANT/.test(u)) return 'Top + giant set'; return m.charAt(0).toUpperCase() + m.slice(1).toLowerCase().replace(/ última serie/, ' últ. serie'); }
 
 function cambiarPeso(i, v, el){ v = limpiar(v); if (!valido(v, 'peso')) return avisoInvalido(el, 'peso'); const e = diaData(S.dia).ejercicios[i]; reg(e, S.semana).peso = v; guardar(e, S.semana, S.dia); }
 function ayudaVista(){ try { return localStorage.getItem('ayuda_ok') === '1'; } catch (e) { return false; } }
@@ -533,10 +541,8 @@ function terminarDia(){
 function cerrarDia(dd, w){
   dd.hechos[w - 1] = true;
   enviar('terminar', { semana: w, dia: dd.n, valor: true }, true);
-  const pr = proximo();
-  if (pr) { S.semana = pr.w; S.dia = pr.d; }
-  S.vista = 'inicio'; render();
-  toastAccion(I.medal + '¡Día ' + dd.n + ' completo! ' + (pr ? 'Lo próximo: Día ' + pr.d + (pr.w !== w ? ' (semana ' + pr.w + ')' : '') + '.' : 'Terminaste el bloque.'), 'Deshacer', () => desmarcarDia(dd.n, w));
+  cortarDescanso();
+  abrirCierre(dd, w);
 }
 function desmarcarDia(d, w){
   d = d || S.dia; w = w || S.semana;
@@ -557,12 +563,12 @@ function abrirEj(i){
 }
 function vEj(){
   const w = S.semana, dd = diaData(S.dia), bl = bloquesDe(dd);
-  const chips = bl.map((b, k) => { const comp = b.ejercicios.every(e => reg(e, w).hecho);
-    return `<button aria-label="Bloque ${b.letra}" aria-current="${k === S.bloque}" onclick="irBloque(${k})" style="width:44px;height:44px;border-radius:22px;border:1.5px solid ${k === S.bloque ? 'var(--txt)' : comp ? 'var(--acc)' : '#3A4046'};background:${k === S.bloque ? 'var(--txt)' : comp ? 'var(--acc)' : 'transparent'};color:${k === S.bloque || comp ? 'var(--bg)' : 'var(--sub)'};font:700 13px 'Space Grotesk',system-ui,sans-serif">${b.letra}</button>`; }).join('');
+  const chips = bl.map((b, k) => { const comp = b.ejercicios.every(e => reg(e, w).hecho), c = colB(b.letra), on = k === S.bloque;
+    return `<button aria-label="Bloque ${b.letra}${comp ? ', listo' : ''}" aria-current="${on}" onclick="irBloque(${k})" style="width:44px;height:44px;border-radius:12px;border:2px solid ${c};background:${on ? c : 'transparent'};color:${on ? 'var(--bg)' : c};font:700 16px 'Space Grotesk',system-ui,sans-serif">${comp && !on ? '✓' : b.letra}</button>`; }).join('');
   const paginas = bl.map((b, k) => `<div class="pager" data-k="${k}" style="flex:0 0 100%;height:100%;overflow-y:auto;scroll-snap-type:y proximity;scroll-snap-align:start">${b.ejercicios.map((e, p) => pagEj(e, b, p, k, bl)).join('')}</div>`).join('');
   return `<div style="padding:14px 16px 10px;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line)">
       <button onclick="volver()" aria-label="Volver" style="width:44px;height:44px;border-radius:22px;border:0;background:var(--card);color:var(--txt);display:flex;align-items:center;justify-content:center">${I.back}</button>
-      <div style="flex:1"><div style="font:700 18px 'Space Grotesk',system-ui,sans-serif">Bloque ${esc(bl[S.bloque].letra)}</div><div id="posEj" style="font-size:12px;color:var(--sub)">Día ${dd.n} · semana ${w}</div></div>
+      <div style="flex:1"><div style="font:700 18px 'Space Grotesk',system-ui,sans-serif;color:${colB(bl[S.bloque].letra)}">Bloque ${esc(bl[S.bloque].letra)}</div><div id="posEj" style="font-size:12px;color:var(--sub)">Día ${dd.n} · semana ${w}</div></div>
       <div style="display:flex;gap:6px">${chips}</div>
     </div>
     <div class="pager" id="pagerH" style="flex:1;min-height:0;display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory">${paginas}</div>
@@ -586,70 +592,84 @@ window.addEventListener('popstate', () => {
   if (S.video) { guardarScroll(); S.video = ''; render(); }
   else if (S.vista === 'ej') ir('hoy');
 });
+// Lo que hizo la semana anterior en este ejercicio
+function ultimaVez(e, w){
+  for (let k = w - 1; k >= 1; k--) {
+    const g = e.registro[k]; if (!g || !g.hecho) continue;
+    const pl = e.semanas[k - 1] || {};
+    if (g.pc) return 'S' + k + ': ' + (pl.s || '') + ' × ' + (pl.r || '') + ' · corporal';
+    const p = e.reales[k - 1] != null ? e.reales[k - 1] : pesoUsado(e, k);
+    const r = repsReal(e, k) || reps1(pl.r);
+    return 'S' + k + ': ' + (pl.s || '') + ' × ' + (r || pl.r || '') + (p != null ? ' · ' + (conLastre(e) ? '+' : '') + fmt(p) + ' kg' : '');
+  }
+  return '';
+}
 function pagEj(e, b, p, k, bl){
   const w = S.semana, g = reg(e, w), pl = e.semanas[w - 1] || {}, sug = sugerido(e, w), met = metodo(e, w), ser = porSeries(e, w);
   const prev = mejorPrevio(e, w + 1), lastre = conLastre(e);
-  const rmTxt = prev.rm ? fmt(prev.rm) + ' kg' : '—', recTxt = prev.peso ? fmt(prev.peso) + ' kg' : '—';
+  const recTxt = prev.peso ? (lastre ? '+' : '') + fmt(prev.peso) + ' kg' : '';
   const vid = videoSeguro(e.video);
   const idx = diaData(S.dia).ejercicios.indexOf(e);
+  const c = colB(b.letra);
   let registro = '';
   const modoSeries = ser || g.porSerie;
   if (modoSeries) {
     if (!g.series) g.series = seriesDe(e, w).map(s => ({ ...s, peso: '', reps2: '', hecha: false }));
-    registro = `<div style="display:flex;flex-direction:column;gap:6px">${g.series.map((s, si) => `
-      <div class="card" style="display:flex;align-items:center;gap:8px;padding:6px 8px 6px 12px;border-radius:12px">
-        <span style="width:72px;font-size:13px;font-weight:600;color:${si === 0 ? 'var(--acc)' : 'var(--soft)'}">${esc(s.label)}</span>
-        ${g.pc ? `<span style="font-size:13px;color:var(--sub)">Corporal</span>` : `<label class="campo ${s.peso ? 'lleno' : ''}" style="height:40px"><input inputmode="decimal" aria-label="Kilos" placeholder="${esc(s.ph)}" value="${esc(s.peso)}" oninput="${SAN}" maxlength="6" onchange="serieDato(${idx},${si},'peso',this.value,this)"><span>kg</span></label>`}
-        <label class="campo ${s.reps2 ? 'lleno' : ''}" style="height:40px"><input style="width:28px" inputmode="numeric" aria-label="Reps" placeholder="${esc(s.reps || reps1(pl.r) || '')}" value="${esc(s.reps2 || '')}" maxlength="3" oninput="${SANR}" onchange="serieDato(${idx},${si},'reps2',this.value,this)"><span>reps</span></label>
-        <button class="tick ${s.hecha ? 'on' : ''}" aria-pressed="${!!s.hecha}" style="margin-left:auto;width:44px;height:44px" aria-label="Marcar ${esc(s.label)}" onclick="tildarSerie(${idx},${si})">${I.check}</button>
-      </div>`).join('')}</div>`;
+    registro = `<div style="display:flex;flex-direction:column;gap:8px">${g.series.map((s, si) => { const top = s.label === 'Top set';
+      return `<div style="display:flex;align-items:center;gap:8px;padding:8px 8px 8px 12px;border-radius:16px;background:${top ? '#1C2213' : 'var(--card)'};border:1px solid ${top ? '#4C5E22' : 'transparent'}">
+        <span style="width:66px;font-size:14px;font-weight:700;color:${top ? c : 'var(--soft)'}">${esc(top ? 'Top set' : /^Back off/.test(s.label) ? 'Back off' : s.label)}</span>
+        ${g.pc ? `<span style="flex:1;font-size:14px;color:var(--sub)">Corporal</span>` : `<label class="campo ${s.peso ? 'lleno' : ''}" style="flex:1;height:48px;justify-content:flex-end"><input style="width:100%;font-size:18px;font-weight:700" inputmode="decimal" aria-label="Kilos" placeholder="${esc(s.ph)}" value="${esc(s.peso)}" oninput="${SAN}" maxlength="6" onchange="serieDato(${idx},${si},'peso',this.value,this)"><span>kg</span></label>`}
+        <label class="campo ${s.reps2 ? 'lleno' : ''}" style="width:70px;height:48px;justify-content:flex-end"><input style="width:100%;font-size:18px;font-weight:700" inputmode="numeric" aria-label="Reps" placeholder="${esc(s.reps || reps1(pl.r) || '')}" value="${esc(s.reps2 || '')}" maxlength="3" oninput="${SANR}" onchange="serieDato(${idx},${si},'reps2',this.value,this)"><span>r</span></label>
+        <button class="tick ${s.hecha ? 'on' : ''}" aria-pressed="${!!s.hecha}" style="width:48px;height:48px;border-radius:24px" aria-label="Marcar ${esc(s.label)}" onclick="tildarSerie(${idx},${si})">${I.check}</button>
+      </div>`; }).join('')}</div>`;
   } else {
     registro = `<div style="display:flex;gap:8px">
-      ${g.pc ? `<div class="campo" style="flex:1;height:56px;border-radius:14px;background:var(--card);padding:0 16px"><span style="font-size:13px;color:var(--sub);flex:1">Peso</span><span style="font:700 17px 'Space Grotesk',system-ui,sans-serif;color:var(--txt)">Corporal</span></div>`
-      : `<label class="campo ${g.peso !== '' && g.peso != null ? 'lleno' : ''}" style="flex:1;height:56px;border-radius:14px;background:var(--card);padding:0 16px"><span style="font-size:13px;color:var(--sub);flex:1">Peso real<br><span style="font-size:11px;color:var(--mute)">gris = sugerido</span></span>
-        <input style="width:80px;font:700 20px 'Space Grotesk',system-ui,sans-serif" inputmode="decimal" aria-label="Peso real" maxlength="6" placeholder="${esc(sug.txt || '—')}" value="${esc(g.peso == null ? '' : g.peso)}" oninput="${SAN}" onchange="cambiarPeso(${idx}, this.value, this)"><span>kg</span></label>`}
-      <label class="campo ${g.reps !== '' && g.reps != null ? 'lleno' : ''}" style="width:96px;height:56px;border-radius:14px;background:var(--card);padding:0 12px"><input style="width:34px;font:700 20px 'Space Grotesk',system-ui,sans-serif" inputmode="numeric" aria-label="Reps hechas" placeholder="${esc(reps1(pl.r) || '')}" maxlength="3" value="${esc(g.reps == null ? '' : g.reps)}" oninput="${SANR}" onchange="cambiarReps(${idx}, this.value, this)"><span>reps</span></label>
+      ${g.pc ? `<div class="campo" style="flex:1;height:60px;border-radius:16px;background:var(--card);padding:0 16px"><span style="font-size:14px;color:var(--sub);flex:1">${lastre ? 'Lastre' : 'Peso'}</span><span style="font:700 18px 'Space Grotesk',system-ui,sans-serif;color:var(--txt)">Corporal</span></div>`
+      : `<label class="campo ${g.peso !== '' && g.peso != null ? 'lleno' : ''}" style="flex:1;height:60px;border-radius:16px;background:var(--card);padding:0 16px"><span style="font-size:14px;color:var(--sub);flex:1">${lastre ? 'Lastre' : 'Peso'}</span>
+        <input style="width:90px;font:700 22px 'Space Grotesk',system-ui,sans-serif" inputmode="decimal" aria-label="${lastre ? 'Lastre' : 'Peso real'}" maxlength="6" placeholder="${esc(sug.txt || '—')}" value="${esc(g.peso == null ? '' : g.peso)}" oninput="${SAN}" onchange="cambiarPeso(${idx}, this.value, this)"><span>kg</span></label>`}
+      <label class="campo ${g.reps !== '' && g.reps != null ? 'lleno' : ''}" style="width:104px;height:60px;border-radius:16px;background:var(--card);padding:0 12px"><input style="width:40px;font:700 22px 'Space Grotesk',system-ui,sans-serif" inputmode="numeric" aria-label="Reps hechas" placeholder="${esc(reps1(pl.r) || '')}" maxlength="3" value="${esc(g.reps == null ? '' : g.reps)}" oninput="${SANR}" onchange="cambiarReps(${idx}, this.value, this)"><span>reps</span></label>
     </div>`;
   }
-  const rec = recordDe(e, w);
+  const rec = recordDe(e, w), ult = ultimaVez(e, w);
   const ultimo = p === b.ejercicios.length - 1;
-  const sig = !ultimo ? `${I.down}Deslizá para ver ${esc(b.ejercicios[p + 1].cod)} · ${esc(b.ejercicios[p + 1].nombre)}`
-    : (k < bl.length - 1 ? `${I.right}Deslizá al costado: bloque ${esc(bl[k + 1].letra)}` : 'Último ejercicio del día');
-  const sugTxt = sug.txt ? esc(sug.txt) + (num(sug.txt) != null && !/kg/i.test(sug.txt) ? ' kg' : '') : '—';
-  const stats = lastre ? [['Lastre sugerido', sugTxt, 'var(--acc)', 'lastre'], ['Mejor lastre', recTxt, 'var(--txt)', '']] : [['Sugerido', sugTxt, 'var(--acc)', ''], ['1RM estimado', rmTxt, 'var(--txt)', '1rm'], ['Récord', recTxt, 'var(--txt)', '']];
-  return `<div data-ej="${esc(e.fila)}" style="scroll-snap-align:start;scroll-margin-top:0;padding:14px 16px 16px;display:flex;flex-direction:column;gap:10px;border-bottom:1px solid var(--line)">
+  const sigEj = !ultimo ? b.ejercicios[p + 1] : (k < bl.length - 1 ? bl[k + 1].ejercicios[0] : null);
+  const sig = !ultimo ? `${I.down}Abajo: ${esc(b.ejercicios[p + 1].cod)} · ${esc(b.ejercicios[p + 1].nombre)}`
+    : (k < bl.length - 1 ? `${I.right}Deslizá: bloque ${esc(bl[k + 1].letra)}` : 'Último ejercicio del día');
+  const abierto = S.metAb === e.fila;
+  const info = MET_INFO[met.toUpperCase()] || '';
+  return `<div data-ej="${esc(e.fila)}" style="scroll-snap-align:start;scroll-margin-top:0;padding:16px 16px 18px;display:flex;flex-direction:column;gap:14px;border-bottom:1px solid var(--line)">
     <div style="display:flex;gap:12px;align-items:center">
-      <button onclick="${vid ? `abrirVideo(${esc(JSON.stringify(vid))})` : `toast('Este ejercicio todavía no tiene video')`}" aria-label="Ver video" style="position:relative;width:92px;height:56px;flex-shrink:0;border-radius:12px;border:0;background:#23282D;padding:0">
-        <span style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:32px;height:32px;border-radius:16px;background:${vid ? 'var(--acc)' : '#3A4046'};color:var(--bg);display:flex;align-items:center;justify-content:center">${I.play}</span>
-        <span style="position:absolute;left:6px;bottom:3px;font-size:10px;color:#8A9299">${vid ? 'Video' : 'Sin video'}</span></button>
-      <div style="flex:1;min-width:0"><div style="font:700 13px 'Space Grotesk',system-ui,sans-serif;color:var(--sub)">${esc(e.cod)}</div>
-        <div style="font:700 19px/1.15 'Space Grotesk',system-ui,sans-serif;margin:2px 0">${esc(e.nombre)}</div>
-        <div style="font-size:13px;color:var(--soft)">${esc(pl.s)} x ${esc(pl.r)}${/\+/.test(String(pl.r || '')) ? `<button class="q" aria-label="Qué significa el +" onclick="explicar('mas')">?</button>` : ''}${pl.rir !== '' ? ' · RIR ' + esc(pl.rir) + `<button class="q" aria-label="Qué es RIR" onclick="explicar('rir')">?</button>` : ''}</div></div>
+      <button onclick="${vid ? `abrirVideo(${esc(JSON.stringify(vid))})` : `toast('Este ejercicio todavía no tiene video')`}" aria-label="Ver video" style="position:relative;width:76px;height:76px;flex-shrink:0;border-radius:16px;border:0;background:#23282D;padding:0">
+        <span style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:40px;height:40px;border-radius:20px;background:${vid ? c : '#3A4046'};color:var(--bg);display:flex;align-items:center;justify-content:center">${I.play}</span></button>
+      <div style="flex:1;min-width:0"><div style="font:700 15px 'Space Grotesk',system-ui,sans-serif;color:${c}">${esc(e.cod)}</div>
+        <div style="font:700 22px/1.15 'Space Grotesk',system-ui,sans-serif;margin:2px 0 6px">${esc(e.nombre)}</div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center"><span style="font-size:17px;font-weight:600">${esc(pl.s)} × ${esc(pl.r)}</span>${/\+/.test(String(pl.r || '')) ? `<button class="q" style="margin:0" aria-label="Qué significa el +" onclick="explicar('mas')">?</button>` : ''}
+          ${pl.rir !== '' ? `<button onclick="explicar('rir')" style="height:30px;padding:0 10px;border-radius:10px;border:0;background:#23272B;color:var(--soft);font-size:13px;font-weight:700">RIR ${esc(pl.rir)}</button>` : ''}
+          ${met ? `<button onclick="S.metAb=${abierto ? 'null' : e.fila};rehacer()" aria-expanded="${abierto}" style="height:30px;padding:0 10px;border-radius:10px;border:0;background:#2A2340;color:var(--met);font-size:13px;font-weight:700">${esc(metCorto(met))} ⓘ</button>` : ''}</div></div>
     </div>
-    <div style="display:grid;grid-template-columns:repeat(${stats.length},1fr);gap:8px">
-      ${stats.map(([a, v, c, k]) =>
-        `<div class="card" ${k ? `onclick="explicar('${k}')" role="button"` : ''} style="padding:8px 10px;border-radius:12px"><div style="font-size:11px;color:var(--sub)">${a}${k ? ' <span style="color:var(--mute)">ⓘ</span>' : ''}</div><div style="font:700 15px 'Space Grotesk',system-ui,sans-serif;color:${c};margin-top:2px">${v}</div></div>`).join('')}
-    </div>
-    ${e.obs ? `<div style="font-size:13px;color:var(--soft);line-height:1.4">${esc(e.obs)}</div>` : ''}
-    ${met ? `<div style="background:var(--metbg);border-radius:14px;padding:12px 14px"><div style="font-size:13px;font-weight:700;color:var(--met)">${esc(met)}</div><div style="font-size:13px;line-height:1.4;color:#DDD6F7;margin-top:4px">${esc(MET_INFO[met.toUpperCase()] || '')}</div></div>` : ''}
+    ${abierto ? `<div style="background:#2A2340;color:#E4DDFF;border-radius:14px;padding:12px 14px;font-size:14px;line-height:1.4"><b>${esc(met)}</b><br>${esc(info || 'Preguntale a Nico cómo se hace este método.')}</div>` : ''}
+    ${e.obs ? `<div style="font-size:14px;color:var(--soft);line-height:1.4">${esc(e.obs)}</div>` : ''}
+    ${ult || recTxt ? `<div style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;background:var(--card);font-size:14px">
+      ${ult ? `<span style="color:var(--sub)">Última vez</span><b style="font-size:15px">${esc(ult.replace(/^S\d+: /, ''))}</b>` : `<span style="color:var(--sub)">Primera vez en este bloque</span>`}
+      ${recTxt ? `<span style="margin-left:auto;color:var(--gold);display:flex;align-items:center;gap:4px;font-weight:600">${I.trophy}${esc(recTxt)}</span>` : ''}</div>` : ''}
     ${registro}
     <div style="display:flex;gap:8px;flex-wrap:wrap">
-      ${!ser ? `<div class="seg" role="group" aria-label="Cómo cargar"><button class="${!g.porSerie ? 'on' : ''}" aria-pressed="${!g.porSerie}" onclick="${g.porSerie ? `toggleSeries(${idx})` : ''}">Un solo peso</button><button class="${g.porSerie ? 'on' : ''}" aria-pressed="${!!g.porSerie}" onclick="${!g.porSerie ? `toggleSeries(${idx})` : ''}">Serie por serie</button></div>` : ''}
+      ${!ser ? `<button class="mini ${g.porSerie ? 'on' : ''}" onclick="toggleSeries(${idx})">Serie por serie</button>` : ''}
       <button class="mini ${g.pc ? 'on' : ''}" onclick="togglePC(${idx})">Peso corporal</button>
       <button class="mini ${S.nota === e.fila || g.comentario || g.nota ? 'on' : ''}" onclick="abrirNota(${idx})">Nota</button>
     </div>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
-      <button onclick="tildarEj(${idx})" aria-pressed="${!!g.hecho}" style="min-height:56px;border-radius:16px;border:2px solid ${g.hecho ? 'var(--acc)' : '#3A4046'};background:${g.hecho ? 'var(--acc)' : 'transparent'};color:${g.hecho ? 'var(--bg)' : 'var(--txt)'};font:700 16px 'Space Grotesk',system-ui,sans-serif;display:flex;align-items:center;justify-content:center;gap:6px"><span style="display:flex">${I.check.replace('fill="none"', 'fill="none" stroke="currentColor"')}</span>Lo hice</button>
-      <button onclick="noHecho(${idx})" aria-pressed="${g.estado === 'no'}" style="min-height:56px;border-radius:16px;border:2px solid ${g.estado === 'no' ? 'var(--no)' : '#3A4046'};background:${g.estado === 'no' ? 'var(--no)' : 'transparent'};color:${g.estado === 'no' ? 'var(--bg)' : 'var(--txt)'};font:700 16px 'Space Grotesk',system-ui,sans-serif">✕ No lo hice</button>
-    </div>
-    <div class="resumen" style="font-size:13px;line-height:1.4;text-align:center;color:${g.hecho ? 'var(--acc)' : g.estado === 'no' ? 'var(--no)' : 'var(--sub)'}">${resumenEj(e, w, modoSeries)}</div>
     ${(S.nota === e.fila || g.comentario || g.nota || g.estado === 'no') ? `<div class="card" style="padding:12px;border-radius:14px;display:flex;flex-direction:column;gap:8px">
       <div style="font-size:13px;font-weight:600;color:${g.estado === 'no' ? 'var(--no)' : 'var(--soft)'}">${g.estado === 'no' ? '¿Por qué no lo hiciste?' : 'Nota para Nico'}</div>
-      <textarea class="nota" id="nota-${e.fila}" maxlength="500" aria-label="${g.estado === 'no' ? 'Motivo' : 'Nota para Nico'}" placeholder="${g.nota && g.comentario == null ? 'Ya le mandaste una nota a Nico (por privacidad no se muestra acá). Si escribís otra, reemplaza la anterior.' : g.estado === 'no' ? 'Ej: me dolía el hombro, no tuve tiempo, la máquina estaba ocupada…' : 'Algo que quieras contarle sobre este ejercicio'}" oninput="notaCambio(${idx}, this)">${esc(S.borr[e.fila] != null ? S.borr[e.fila] : (g.comentario || ''))}</textarea>
+      <textarea class="nota" id="nota-${e.fila}" maxlength="500" aria-label="${g.estado === 'no' ? 'Motivo' : 'Nota para Nico'}" placeholder="${g.nota && g.comentario == null ? 'Ya le mandaste una nota (no se muestra por privacidad). Si escribís otra, reemplaza la anterior.' : g.estado === 'no' ? 'Ej: me dolía el hombro, no tuve tiempo…' : 'Algo que quieras contarle'}" oninput="notaCambio(${idx}, this)">${esc(S.borr[e.fila] != null ? S.borr[e.fila] : (g.comentario || ''))}</textarea>
       ${(() => { const bo = S.borr[e.fila], dif = bo != null && bo.trim() !== String(g.comentario || '').trim(); return `<button id="notaBtn-${e.fila}" onclick="enviarNota(${idx})" style="${estiloNotaBtn(!!g.comentario && !dif, dif)}">${dif ? (bo.trim() ? 'Enviar nota' : 'Borrar nota') : (g.comentario ? '✓ Nota enviada' : 'Enviar nota')}</button>`; })()}
     </div>` : ''}
     ${rec ? `<div class="rec">${I.trophy}${esc(rec)}</div>` : ''}
-    <div class="pista" style="margin-top:auto">${sig}</div>
+    <div style="display:flex;gap:8px">
+      <button onclick="noHecho(${idx})" aria-pressed="${g.estado === 'no'}" style="min-height:56px;padding:0 16px;border-radius:16px;border:0;background:${g.estado === 'no' ? 'var(--no)' : 'var(--nobg)'};color:${g.estado === 'no' ? 'var(--bg)' : 'var(--no)'};font:700 15px Inter,system-ui,sans-serif">${g.estado === 'no' ? '✕ No lo hice' : 'No lo hice'}</button>
+      <button onclick="tildarEj(${idx})" aria-pressed="${!!g.hecho}" style="flex:1;min-height:56px;border-radius:16px;border:2px solid ${g.hecho ? '#6FD46A' : c};background:${g.hecho ? '#1E2A16' : c};color:${g.hecho ? '#9BE596' : 'var(--bg)'};font:700 17px 'Space Grotesk',system-ui,sans-serif;display:flex;align-items:center;justify-content:center;gap:6px">${g.hecho ? '✓ Hecho · tocá para desmarcar' : 'Listo' + (sigEj ? ' · sigue ' + esc(sigEj.cod) : '')}</button>
+    </div>
+    ${g.hecho ? `<div style="font-size:13px;text-align:center;color:var(--sub)">Guardado: ${esc(detalleEj(e, w, modoSeries))}</div>` : ''}
+    <div class="pista" style="margin-top:4px">${sig}</div>
   </div>`;
 }
 function cambiarReps(i, v, el){ v = String(v || '').replace(/[^0-9]/g, '').slice(0, 3); if (!valido(v, 'reps')) return avisoInvalido(el, 'reps'); const e = diaData(S.dia).ejercicios[i]; reg(e, S.semana).reps = v; guardar(e, S.semana, S.dia); }
@@ -745,6 +765,7 @@ function recalcBackOff(e, g, w, cont){
 function tildarSerie(i, si){
   const e = diaData(S.dia).ejercicios[i], g = reg(e, S.semana);
   g.series[si].hecha = !g.series[si].hecha;
+  if (g.series[si].hecha) iniciarDescanso(90);
   if (g.series.every(s => s.hecha)) { tildarEj(i, true); return; }
   if (g.hecho) g.hecho = false;
   guardar(e, S.semana, S.dia); guardarScroll(); render();
@@ -755,6 +776,7 @@ function tildarEj(i, forzar){
   marcar(e, valor);
   guardarScroll(); render();
   if (!valor) return;
+  if (!DESC.fin) iniciarDescanso(90);
   // avanzar: siguiente del bloque o siguiente bloque
   const bl = bloquesDe(dd), k = bl.findIndex(b => b.ejercicios.includes(e)), b = bl[k], p = b.ejercicios.indexOf(e);
   setTimeout(() => {
@@ -778,49 +800,208 @@ function montarEj(){
   let t; h.onscroll = () => { clearTimeout(t); t = setTimeout(() => { const k = Math.round(h.scrollLeft / h.clientWidth); if (k !== S.bloque) { S.bloque = k; guardarScroll(); render(); } }, 120); };
 }
 
+// ---------- descanso entre series ----------
+const DESC = { fin: 0, h: null };
+function iniciarDescanso(seg){ DESC.fin = Date.now() + (seg || 90) * 1000; pintarDescanso(); clearInterval(DESC.h); DESC.h = setInterval(pintarDescanso, 500); }
+function masDescanso(){ DESC.fin += 30000; pintarDescanso(); }
+function cortarDescanso(){ DESC.fin = 0; clearInterval(DESC.h); pintarDescanso(); }
+function pintarDescanso(){
+  let el = $('#desc');
+  if (!el) { el = document.createElement('div'); el.id = 'desc'; el.className = 'desc'; document.body.appendChild(el); }
+  const resta = DESC.fin ? Math.ceil((DESC.fin - Date.now()) / 1000) : 0;
+  if (DESC.fin && resta <= 0) {
+    DESC.fin = 0; clearInterval(DESC.h);
+    try { if (navigator.vibrate) navigator.vibrate([200, 100, 200]); } catch (e) {}
+    el.innerHTML = '<b style="font-size:16px">¡A la próxima serie!</b>'; el.classList.add('show', 'fin');
+    setTimeout(() => { if (!DESC.fin) el.classList.remove('show', 'fin'); }, 3000);
+    return;
+  }
+  if (!DESC.fin || S.vista !== 'ej') { el.classList.remove('show'); return; }
+  el.classList.remove('fin');
+  el.innerHTML = `<span style="font-size:14px;color:#A9E8F7">Descanso</span><b style="font:700 24px 'Space Grotesk',system-ui,sans-serif">${Math.floor(resta / 60)}:${String(resta % 60).padStart(2, '0')}</b>
+    <button onclick="masDescanso()" style="margin-left:auto;height:40px;padding:0 12px;border-radius:10px;border:0;background:#23384C;color:#A9E8F7;font-weight:700;font-size:14px">+30 s</button>
+    <button onclick="cortarDescanso()" style="height:40px;padding:0 10px;border:0;background:transparent;color:#A9E8F7;font-weight:600;font-size:14px">Saltar</button>`;
+  el.classList.add('show');
+}
+
+// ---------- encuesta antes de entrenar ----------
+const ENC = [
+  ['sueno', 'Sueño', ['Pésimo', 'Malo', 'Normal', 'Bien', 'Excelente']],
+  ['energia', 'Energía', ['Sin pilas', 'Cansado', 'Normal', 'Bien', 'A full']],
+  ['animo', 'Ánimo', ['Muy bajo', 'Bajo', 'Normal', 'Bien', 'Excelente']],
+  ['estres', 'Estrés', ['Mucho', 'Bastante', 'Normal', 'Poco', 'Nada']],
+  ['dolor', 'Dolor muscular', ['Mucho', 'Bastante', 'Algo', 'Poco', 'Nada']]
+];
+const ESC5 = ['#FF6B6B', '#FF9F5A', '#F2D25A', '#9BDB5A', '#5AD27A'];
+const KSES = 'ses_' + TOKEN;
+function sesLocal(){ try { return JSON.parse(localStorage.getItem(KSES) || '{}'); } catch (e) { return {}; } }
+function setSesLocal(k, v){ const x = sesLocal(); x[k] = v; try { localStorage.setItem(KSES, JSON.stringify(x)); } catch (e) {} }
+function sesionDe(w, d){ return (D.sesiones || []).find(x => x.w === w && x.d === d) || null; }
+function encHecha(w, d){ const l = sesLocal()['e|' + w + '|' + d]; if (l) return true; const s = sesionDe(w, d); return !!(s && s.enc); }
+function vEncuesta(){
+  const r = S.enc || {}, n = ENC.filter(q => r[q[0]]).length, todo = n === ENC.length;
+  return `<div style="padding:16px 16px 8px;display:flex;align-items:center;gap:12px">
+      <button onclick="ir('inicio')" aria-label="Volver" class="flecha">${I.back}</button>
+      <h1 class="h1" style="font-size:24px">¿Cómo llegás hoy?</h1></div>
+    <div class="scroll" style="padding:8px 16px 16px;display:flex;flex-direction:column;gap:18px">
+      ${ENC.map(([k, t, txt]) => { const v = r[k]; return `<div style="display:flex;flex-direction:column;gap:8px">
+        <div style="display:flex;justify-content:space-between;align-items:baseline"><span style="font-size:16px;font-weight:700">${t}</span><span style="font-size:14px;font-weight:600;color:${v ? ESC5[v - 1] : 'var(--mute)'}">${v ? txt[v - 1] : ''}</span></div>
+        <div style="display:flex;gap:8px">${[1, 2, 3, 4, 5].map(x => { const on = v === x; return `<button onclick="S.enc.${k}=${x};render()" aria-pressed="${on}" aria-label="${t} ${x}: ${txt[x - 1]}" style="flex:1;height:52px;border-radius:14px;border:2px solid ${on ? ESC5[x - 1] : 'var(--line2)'};background:${on ? ESC5[x - 1] : 'var(--card)'};color:${on ? 'var(--bg)' : ESC5[x - 1]};font:700 18px 'Space Grotesk',system-ui,sans-serif">${x}</button>`; }).join('')}</div></div>`; }).join('')}
+    </div>
+    <div style="padding:12px 16px calc(14px + env(safe-area-inset-bottom));background:var(--card2);border-top:1px solid var(--line);display:flex;flex-direction:column;gap:6px">
+      <button class="btnp" style="height:56px;font-size:17px;${todo ? '' : 'background:#23272B;color:var(--sub)'}" onclick="guardarEncuesta()">${todo ? 'Empezar a entrenar' : 'Respondé ' + (ENC.length - n) + ' más'}</button>
+      <button onclick="saltarEncuesta()" style="align-self:center;min-height:44px;padding:0 16px;border:0;background:none;color:var(--sub);font-size:15px">Saltar</button>
+    </div>`;
+}
+function guardarEncuesta(){
+  const r = S.enc || {}; if (ENC.some(q => !r[q[0]])) return toast('Te falta responder ' + ENC.filter(q => !r[q[0]]).map(q => q[1].toLowerCase()).join(', '));
+  const w = S.semana, d = S.dia;
+  enviar('encuesta', { semana: w, dia: d, ...r }, true);
+  setSesLocal('e|' + w + '|' + d, Date.now());
+  setSesLocal('ini|' + w + '|' + d, Date.now());
+  ir('hoy');
+}
+function saltarEncuesta(){ setSesLocal('e|' + S.semana + '|' + S.dia, 'saltada'); setSesLocal('ini|' + S.semana + '|' + S.dia, Date.now()); ir('hoy'); }
+
+// ---------- cierre del día ----------
+function vCierre(){
+  const c = S.cierre, dd = diaData(c.d), n = dd.ejercicios.filter(e => reg(e, c.w).hecho).length;
+  const col = x => x <= 3 ? '#5AD27A' : x <= 5 ? '#9BDB5A' : x <= 7 ? '#F2D25A' : x <= 8 ? '#FF9F5A' : '#FF6B6B';
+  const txt = ['Nada', 'Muy fácil', 'Fácil', 'Moderado', 'Algo duro', 'Duro', 'Duro', 'Muy duro', 'Muy duro', 'Al máximo'];
+  return `<div class="scroll" style="padding:28px 16px 16px;display:flex;flex-direction:column;gap:22px">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center">
+        <span style="width:64px;height:64px;border-radius:32px;background:var(--acc);color:var(--bg);display:flex;align-items:center;justify-content:center">${I.check.replace('width="18" height="18"', 'width="30" height="30" stroke="currentColor"')}</span>
+        <h1 class="h1" style="font-size:28px;margin-top:6px">¡Día ${c.d} terminado!</h1>
+        <span style="font-size:15px;color:var(--sub)">${n} de ${dd.ejercicios.length} ejercicios</span></div>
+      <div style="display:flex;flex-direction:column;gap:10px">
+        <div style="display:flex;justify-content:space-between;align-items:baseline"><span style="font-size:16px;font-weight:700">¿Qué tan duro fue?</span><span style="font-size:14px;font-weight:700;color:${c.rpe ? col(c.rpe) : 'var(--mute)'}">${c.rpe ? c.rpe + ' · ' + txt[c.rpe - 1] : ''}</span></div>
+        <div style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px">${Array.from({ length: 10 }, (_, i) => { const x = i + 1, on = c.rpe === x; return `<button onclick="S.cierre.rpe=${x};render()" aria-pressed="${on}" aria-label="Esfuerzo ${x}" style="height:48px;border-radius:12px;border:2px solid ${on ? col(x) : 'var(--line2)'};background:${on ? col(x) : 'var(--card)'};color:${on ? 'var(--bg)' : col(x)};font:700 17px 'Space Grotesk',system-ui,sans-serif">${x}</button>`; }).join('')}</div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:10px"><span style="font-size:16px;font-weight:700">¿Cuánto duró?</span>
+        <div style="display:flex;align-items:center;gap:12px">
+          <button onclick="S.cierre.min=Math.max(5,S.cierre.min-5);render()" aria-label="Restar 5 minutos" style="width:52px;height:52px;border-radius:14px;border:0;background:var(--card);color:var(--txt);font-size:24px;font-weight:700">−</button>
+          <div style="flex:1;height:52px;border-radius:14px;background:var(--card);display:flex;align-items:center;justify-content:center;gap:6px"><b style="font:700 24px 'Space Grotesk',system-ui,sans-serif">${c.min}</b><span style="font-size:14px;color:var(--sub)">min</span></div>
+          <button onclick="S.cierre.min=Math.min(300,S.cierre.min+5);render()" aria-label="Sumar 5 minutos" style="width:52px;height:52px;border-radius:14px;border:0;background:var(--card);color:var(--txt);font-size:24px;font-weight:700">+</button>
+        </div></div>
+      <label style="display:flex;flex-direction:column;gap:10px;font-size:16px;font-weight:700">Algo para contarle a Nico (opcional)
+        <textarea class="nota" id="notaCierre" maxlength="500" placeholder="Cómo te sentiste, si algo molestó…" oninput="S.cierre.nota=this.value">${esc(c.nota || '')}</textarea></label>
+    </div>
+    <div style="padding:12px 16px calc(14px + env(safe-area-inset-bottom));background:var(--card2);border-top:1px solid var(--line);display:flex;flex-direction:column;gap:6px">
+      <button class="btnp" style="height:56px;font-size:17px" onclick="guardarCierre()">Guardar</button>
+      <button onclick="saltarCierre()" style="align-self:center;min-height:44px;padding:0 16px;border:0;background:none;color:var(--sub);font-size:15px">Saltar</button>
+    </div>`;
+}
+function abrirCierre(dd, w){
+  const ini = Number(sesLocal()['ini|' + w + '|' + dd.n]) || 0;
+  let min = ini ? Math.round((Date.now() - ini) / 60000 / 5) * 5 : 60;
+  if (!(min >= 15 && min <= 180)) min = 60;
+  S.cierre = { d: dd.n, w, rpe: null, min, nota: '' };
+  S.vista = 'cierre'; render();
+}
+function guardarCierre(){
+  const c = S.cierre;
+  if (!c.rpe) return toast('Elegí qué tan duro fue (del 1 al 10)');
+  enviar('cierre', { semana: c.w, dia: c.d, rpe: c.rpe, min: c.min, nota: String(c.nota || '').trim().slice(0, 500) }, true);
+  salirCierre(true);
+}
+function saltarCierre(){ salirCierre(false); }
+function salirCierre(guardado){
+  const c = S.cierre, pr = proximo();
+  if (pr) { S.semana = pr.w; S.dia = pr.d; }
+  S.vista = 'inicio'; render();
+  toastAccion(I.medal + (guardado ? '¡Guardado! ' : '¡Día ' + c.d + ' completo! ') + (pr ? 'Lo próximo: Día ' + pr.d + '.' : 'Terminaste el bloque.'), 'Deshacer', () => desmarcarDia(c.d, c.w));
+}
+
+// ---------- tutorial (primera vez, y desde el botón ?) ----------
+const TUT = [
+  ['.bloque-cab', 'Cada color es un bloque', 'Los ejercicios del mismo bloque se hacen juntos. Cada letra tiene siempre su color.'],
+  ['.fila-ej .tick', 'Tildá cuando terminás', 'Si hiciste el peso y las reps que dice, solo tocá el tilde. Se pone verde.'],
+  ['.fila-ej button', 'Tocá el nombre', 'Ahí ves el video, cargás otro peso o reps si cambió, y le dejás una nota a Nico.'],
+  ['#pieDia', 'Cerrá el día', 'Cuando termines, tocá «Terminé el día». Te va a preguntar cómo te fue: es rápido.']
+];
+function primeraVez(){ let ok = false; try { ok = localStorage.getItem('tut_ok') === '1'; } catch (e) {} if (!ok) setTimeout(() => tutorial(true), 400); }
+function tutorial(auto){
+  if (S.vista !== 'hoy') { S.vista = 'hoy'; render(); }
+  S.tut = 0; setTimeout(pasoTut, 60);
+}
+function pasoTut(){
+  let o = $('#tut'); if (o) o.remove();
+  const k = S.tut; if (k == null || k >= TUT.length) { S.tut = null; try { localStorage.setItem('tut_ok', '1'); } catch (e) {} return; }
+  const [sel, tit, txt] = TUT[k], el = document.querySelector(sel);
+  if (!el) { S.tut++; return pasoTut(); }
+  el.scrollIntoView({ block: 'center' });
+  const r = el.getBoundingClientRect(), H = window.innerHeight, abajo = r.top < H / 2;
+  o = document.createElement('div'); o.id = 'tut'; o.className = 'tut';
+  o.innerHTML = `<div class="tut-luz" style="left:${r.left - 4}px;top:${r.top - 4}px;width:${r.width + 8}px;height:${r.height + 8}px"></div>
+    <div class="tut-card" role="dialog" aria-modal="true" aria-label="${esc(tit)}" style="${abajo ? 'top:' + Math.min(H - 230, r.bottom + 16) + 'px' : 'bottom:' + Math.max(16, H - r.top + 16) + 'px'}">
+      <span style="font-size:12px;font-weight:700;color:#59616A">PASO ${k + 1} DE ${TUT.length}</span>
+      <span style="font:700 20px 'Space Grotesk',system-ui,sans-serif">${esc(tit)}</span>
+      <span style="font-size:15px;line-height:1.4;color:#2B3035">${esc(txt)}</span>
+      <div style="display:flex;align-items:center;gap:10px"><button onclick="S.tut=${TUT.length};pasoTut()" style="height:44px;padding:0 10px;border:0;background:transparent;color:#59616A;font-weight:600;font-size:15px">Saltar</button>
+        <button onclick="S.tut++;pasoTut()" style="margin-left:auto;height:44px;padding:0 18px;border-radius:12px;border:0;background:#0F1113;color:#F2F4F5;font-weight:700;font-size:15px">${k === TUT.length - 1 ? 'Empezar' : 'Siguiente'}</button></div>
+    </div>`;
+  document.body.appendChild(o);
+  o.querySelector('button:last-child').focus();
+}
+
 // ---------- progreso ----------
+// Totales del bloque: sesiones, kilos movidos (peso × reps) y reps
+function totales(){
+  let ses = 0, kg = 0, reps = 0;
+  D.dias.forEach(d => { ses += d.hechos.filter(Boolean).length; d.ejercicios.forEach(e => {
+    for (let w = 1; w <= D.semanas; w++) {
+      const g = e.registro[w]; if (!g || !g.hecho) continue;
+      const pl = e.semanas[w - 1] || {}, rp = reps1(pl.r) || 0, lastre = conLastre(e);
+      if (g.series && g.series.length) g.series.filter(s => s.hecha).forEach(s => { const r = num(s.reps2) || num(s.reps) || rp, p = g.pc || lastre ? 0 : (num(s.peso) != null ? num(s.peso) : num(s.ph) || 0); reps += r; kg += p * r; });
+      else { const n = String(pl.s || '').split('+').map(x => parseInt(x, 10)).filter(x => !isNaN(x)).reduce((a, b) => a + b, 0) || num(pl.s) || 0, r = num(g.reps) || rp, p = g.pc || lastre ? 0 : (pesoUsado(e, w) || 0); reps += n * r; kg += n * r * p; }
+    }
+  }); });
+  return { ses, kg: Math.round(kg), reps };
+}
 function vProgreso(){
   const ejs = [];
   D.dias.forEach(d => d.ejercicios.forEach(e => { if (e.reales.some(x => x != null) && !ejs.find(x => x.nombre === e.nombre)) ejs.push(e); }));
   S.sel = Math.min(S.sel, Math.max(0, ejs.length - 1));
   const e = ejs[S.sel];
-  let grafico = '<div class="vacio" style="padding:24px">Cuando completes tus primeras semanas vas a ver acá tu progreso.</div>';
+  let grafico = '<div style="font-size:14px;color:var(--sub);line-height:1.4">Cuando completes tus primeras semanas vas a ver acá cómo sube cada ejercicio.</div>';
   if (e) {
     const lastre = conLastre(e), met = lastre ? 1 : S.metrica;
     const pts = e.reales.map((p, i) => p == null ? null : (met === 0 ? rmDe(e, i + 1) || p : p));
     const vals = pts.map((v, i) => ({ v, i })).filter(x => x.v != null);
     const min = Math.min(...vals.map(x => x.v)) - 5, max = Math.max(...vals.map(x => x.v)) + 5;
     const X = i => 10 + i * (296 / Math.max(1, D.semanas - 1)), Y = v => 130 - (v - min) / Math.max(1, max - min) * 120;
-    const linea = vals.map(x => X(x.i) + ',' + Y(x.v)).join(' ');
     const ult = vals[vals.length - 1].v, pri = vals[0].v;
-    grafico = `${lastre ? `<div style="font-size:12px;color:var(--sub)">En este ejercicio se muestra el lastre (el peso que agregás). <button class="q" onclick="explicar('lastre')">?</button></div>` : `<div style="display:flex;gap:6px;background:var(--bg);border-radius:12px;padding:4px">${['1RM estimado', 'Peso de trabajo'].map((t, i) => `<button onclick="S.metrica=${i};render()" style="flex:1;min-height:44px;border-radius:9px;border:0;font-weight:600;font-size:13px;background:${S.metrica === i ? '#262B30' : 'transparent'};color:${S.metrica === i ? 'var(--txt)' : 'var(--sub)'}">${t}</button>`).join('')}</div>`}
-      <div style="display:flex;justify-content:space-between;align-items:baseline"><div><div style="font-size:12px;color:var(--sub)">${lastre ? 'Lastre' : met === 0 ? '1RM estimado' : 'Peso de trabajo'}</div><div style="font:700 28px 'Space Grotesk',system-ui,sans-serif">${fmt(ult)} kg</div></div>
-      <span style="font-size:13px;font-weight:600;color:${vals.length > 1 ? 'var(--acc)' : 'var(--sub)'}">${vals.length > 1 ? (ult >= pri ? '+' : '') + fmt(ult - pri) + ' kg en el bloque' : 'Primera semana registrada'}</span></div>
-      <svg viewBox="0 0 318 140" style="width:100%;height:auto" role="img" aria-label="Gráfico por semana"><line x1="0" y1="130" x2="318" y2="130" stroke="#2B3035"/><line x1="0" y1="70" x2="318" y2="70" stroke="#23272B"/><line x1="0" y1="10" x2="318" y2="10" stroke="#23272B"/>
-      <polyline points="${linea}" fill="none" stroke="#C8F25A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>${vals.map(x => `<circle cx="${X(x.i)}" cy="${Y(x.v)}" r="5" fill="#0F1113" stroke="#C8F25A" stroke-width="2.5"/>`).join('')}</svg>
+    grafico = `${lastre ? '' : `<div class="seg" role="group" aria-label="Qué mostrar">${['1RM estimado', 'Peso de trabajo'].map((t, i) => `<button class="${S.metrica === i ? 'on' : ''}" style="flex:1" aria-pressed="${S.metrica === i}" onclick="S.metrica=${i};render()">${t}</button>`).join('')}</div>`}
+      <div style="display:flex;justify-content:space-between;align-items:baseline"><div style="font:700 28px 'Space Grotesk',system-ui,sans-serif">${lastre ? '+' : ''}${fmt(ult)} kg</div>
+      <span style="font-size:14px;font-weight:600;color:${vals.length > 1 ? 'var(--acc)' : 'var(--sub)'}">${vals.length > 1 ? (ult >= pri ? '+' : '') + fmt(ult - pri) + ' kg en el bloque' : 'Primera semana'}</span></div>
+      <svg viewBox="0 0 318 140" style="width:100%;height:auto" role="img" aria-label="Gráfico por semana"><line x1="0" y1="130" x2="318" y2="130" stroke="#2B3035"/><line x1="0" y1="70" x2="318" y2="70" stroke="#23272B"/>
+      <polyline points="${vals.map(x => X(x.i) + ',' + Y(x.v)).join(' ')}" fill="none" stroke="#C8F25A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>${vals.map(x => `<circle cx="${X(x.i)}" cy="${Y(x.v)}" r="5" fill="#0F1113" stroke="#C8F25A" stroke-width="2.5"/>`).join('')}</svg>
       <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--sub)">${Array.from({ length: D.semanas }, (_, n) => `<span>S${n + 1}</span>`).join('')}</div>`;
   }
-  // récords
   const recs = [];
-  D.dias.forEach(d => d.ejercicios.forEach(x => { const m = Math.max(x.record || 0, ...x.reales.filter(v => v != null)); if (m > 0 && !recs.find(r => r.n === x.nombre)) recs.push({ n: x.nombre + (conLastre(x) ? ' (lastre)' : ''), v: m, nuevo: x.reales.some((v, k) => esRecord(x, k + 1)) }); }));
-  recs.sort((a, b) => b.v - a.v);
-  const sem = Array.from({ length: D.semanas }, (_, i) => D.dias.filter(d => d.hechos[i]).length);
-  const rch = racha(), semCompletas = sem.filter(n => n === D.dias.length).length, nuevos = cantidadRecords();
-  const logros = [
-    [I.fire, rch ? 'Racha ' + rch + ' sem.' : 'Racha', rch >= 2, 'var(--firebg)', 'var(--fire)'],
-    [I.trophy, nuevos ? nuevos + (nuevos === 1 ? ' récord' : ' récords') : 'Récords', nuevos > 0, 'var(--goldbg)', 'var(--gold)'],
-    [I.medal, semCompletas + ' sem. completas', semCompletas > 0, '#1E2A14', 'var(--acc)'],
-    [I.medal, 'Bloque completo', semCompletas === D.semanas, '#1E2A14', 'var(--acc)']
-  ];
-  return `<div class="scroll" style="padding:24px 20px 16px;display:flex;flex-direction:column;gap:16px">
-    <h1 class="h1" style="font-size:28px">Mi progreso</h1>
-    ${ejs.length ? `<div style="display:flex;gap:8px;overflow-x:auto;flex-shrink:0;min-height:44px;padding-bottom:2px" class="pager">${ejs.map((x, i) => `<button class="chip ${i === S.sel ? 'on' : ''}" style="flex-shrink:0" onclick="S.sel=${i};render()">${esc(x.nombre.charAt(0) + x.nombre.slice(1).toLowerCase())}</button>`).join('')}</div>` : ''}
-    <div class="card" style="padding:16px;display:flex;flex-direction:column;gap:12px">${grafico}</div>
-    <div><div style="display:flex;justify-content:space-between"><span class="lbl">Logros</span><span style="font-size:12px;color:var(--sub)">${logros.filter(l => l[2]).length} de ${logros.length}</span></div>
-      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px">${logros.map(([ic, t, ok, bg, c]) => `<div class="card" style="padding:12px 4px;border-radius:14px;display:flex;flex-direction:column;align-items:center;gap:6px;opacity:${ok ? 1 : .65}"><span style="width:40px;height:40px;border-radius:20px;background:${ok ? bg : '#23272B'};color:${ok ? c : '#7C858C'};display:flex;align-items:center;justify-content:center">${ic}</span><span style="font-size:11px;text-align:center;color:var(--soft);line-height:1.25">${t}</span></div>`).join('')}</div></div>
-    ${recs.length ? `<div><span class="lbl">Mis récords</span><div class="card" style="margin-top:10px">${recs.slice(0, 8).map(r => `<div style="display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line)"><span style="font-size:14px;font-weight:600">${esc(r.n.charAt(0) + r.n.slice(1).toLowerCase())}${r.nuevo ? ' <span style="color:var(--gold)">●</span>' : ''}</span><span style="font:700 17px 'Space Grotesk',system-ui,sans-serif">${fmt(r.v)} kg</span></div>`).join('')}</div></div>` : ''}
-    <div class="card" style="padding:16px"><span class="lbl">Días entrenados por semana</span>
-      <div style="display:flex;gap:8px;align-items:flex-end;height:64px;margin-top:10px">${sem.map((n, i) => `<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:4px"><div style="width:100%;height:${Math.max(6, n / D.dias.length * 48)}px;border-radius:6px;background:${n ? 'var(--acc)' : 'var(--line2)'}"></div><span style="font-size:11px;color:var(--sub)">S${i + 1}</span></div>`).join('')}</div></div>
+  D.dias.forEach(d => d.ejercicios.forEach(x => { const m = Math.max(x.record || 0, ...x.reales.filter(v => v != null)); if (m > 0 && !recs.find(r => r.n === x.nombre)) recs.push({ n: x.nombre, l: conLastre(x), v: m, nuevo: x.reales.some((v, k) => esRecord(x, k + 1)) }); }));
+  recs.sort((a, b) => (b.nuevo - a.nuevo) || (b.v - a.v));
+  const t = totales();
+  const enc = (D.sesiones || []).filter(x => x.enc && x.enc.prom).sort((a, b) => a.w - b.w || a.d - b.d).slice(-8);
+  const colE = x => x < 2.5 ? '#FF6B6B' : x < 3.5 ? '#F2D25A' : '#5AD27A';
+  const nombre = n => esc(n.charAt(0) + n.slice(1).toLowerCase());
+  return `<div class="scroll" style="padding:24px 16px 16px;display:flex;flex-direction:column;gap:16px">
+    <h1 class="h1" style="font-size:32px;margin:0 4px">Tu progreso</h1>
+    <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">
+      ${[['Sesiones', t.ses.toLocaleString('es-AR')], ['Kilos movidos', t.kg.toLocaleString('es-AR')], ['Reps', t.reps.toLocaleString('es-AR')]].map(([a, v]) => `<div class="card" style="padding:14px 12px;border-radius:16px"><div style="font-size:12px;color:var(--sub)">${a}</div><div style="font:700 22px 'Space Grotesk',system-ui,sans-serif;margin-top:4px">${v}</div></div>`).join('')}
+    </div>
+    <div style="font-size:12px;color:var(--mute);margin:-8px 4px 0">En este bloque</div>
+    ${recs.length ? `<section class="card" style="overflow:hidden;border-radius:20px"><div style="display:flex;align-items:center;gap:10px;padding:14px 16px;background:var(--goldbg);color:var(--gold)">${I.trophy}<span style="font:700 18px 'Space Grotesk',system-ui,sans-serif">Tus récords</span></div>
+      ${recs.slice(0, 8).map(r => `<div style="display:flex;align-items:center;gap:10px;padding:13px 16px;border-top:1px solid var(--line)"><span style="flex:1;font-size:15px;font-weight:700">${nombre(r.n)}</span>${r.nuevo ? '<span style="padding:3px 8px;border-radius:8px;background:var(--acc);color:var(--bg);font-size:11px;font-weight:800">NUEVO</span>' : ''}<span style="font:700 18px 'Space Grotesk',system-ui,sans-serif">${r.l ? '+' : ''}${fmt(r.v)} kg</span></div>`).join('')}</section>` : ''}
+    <section class="card" style="padding:16px;display:flex;flex-direction:column;gap:12px;border-radius:20px">
+      <span style="font:700 16px 'Space Grotesk',system-ui,sans-serif">Cómo sube cada ejercicio</span>
+      ${ejs.length ? `<div style="display:flex;gap:8px;overflow-x:auto;flex-shrink:0;min-height:44px;padding-bottom:2px" class="pager">${ejs.map((x, i) => `<button class="chip ${i === S.sel ? 'on' : ''}" style="flex-shrink:0" onclick="S.sel=${i};render()">${nombre(x.nombre)}</button>`).join('')}</div>` : ''}
+      ${grafico}
+    </section>
+    ${enc.length ? `<section class="card" style="padding:16px;display:flex;flex-direction:column;gap:12px;border-radius:20px">
+      <span style="font:700 16px 'Space Grotesk',system-ui,sans-serif">Cómo venís llegando</span>
+      <div style="display:flex;align-items:flex-end;gap:6px;height:70px">${enc.map(x => `<div title="S${x.w} D${x.d}: ${x.enc.prom}" style="flex:1;height:${Math.max(8, Math.round(x.enc.prom / 5 * 70))}px;border-radius:6px;background:${colE(x.enc.prom)}"></div>`).join('')}</div>
+      <span style="font-size:13px;color:var(--sub)">Promedio de tu encuesta antes de entrenar (1 a 5)</span></section>` : ''}
   </div>${nav()}`;
 }
 
@@ -832,6 +1013,8 @@ function render(){
   if (S.vista === 'inicio') app.innerHTML = vInicio();
   else if (S.vista === 'hoy') app.innerHTML = vHoy();
   else if (S.vista === 'ej') { app.innerHTML = vEj(); montarEj(); }
+  else if (S.vista === 'encuesta') app.innerHTML = vEncuesta();
+  else if (S.vista === 'cierre') app.innerHTML = vCierre();
   else app.innerHTML = vProgreso();
 }
 function iniciar(d, desdeCache){
