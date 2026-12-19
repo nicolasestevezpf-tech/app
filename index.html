@@ -724,7 +724,24 @@ function setComentario(i, v){ const e = diaData(S.dia).ejercicios[i], g = reg(e,
 function noHecho(i){ const e = diaData(S.dia).ejercicios[i], g = reg(e, S.semana);
   if (g.estado === 'no') g.estado = ''; else { g.estado = 'no'; g.hecho = false; if (g.series) g.series.forEach(s => s.hecha = false); S.nota = e.fila; }
   guardar(e, S.semana, S.dia); rehacer(); if (g.estado === 'no') { toast('Escribí el motivo y tocá «Enviar nota»'); setTimeout(() => { const t = document.getElementById('nota-' + e.fila); if (t) t.focus(); }, 350); } }
-function serieDato(i, si, campo, v, el){ const tipo = campo === 'peso' ? 'peso' : 'reps'; v = tipo === 'peso' ? limpiar(v) : String(v || '').replace(/[^0-9]/g, '').slice(0, 3); if (!valido(v, tipo)) return avisoInvalido(el, tipo); const e = diaData(S.dia).ejercicios[i], g = reg(e, S.semana); g.series[si][campo] = v; guardar(e, S.semana, S.dia); }
+function serieDato(i, si, campo, v, el){ const tipo = campo === 'peso' ? 'peso' : 'reps'; v = tipo === 'peso' ? limpiar(v) : String(v || '').replace(/[^0-9]/g, '').slice(0, 3); if (!valido(v, tipo)) return avisoInvalido(el, tipo); const e = diaData(S.dia).ejercicios[i], g = reg(e, S.semana); g.series[si][campo] = v;
+  if (campo === 'peso') recalcBackOff(e, g, S.semana, el && el.closest('[data-ej]'));
+  guardar(e, S.semana, S.dia); }
+// Top set + back off: si cambia el peso del top set, el back off sugerido se recalcula con el % del método
+function recalcBackOff(e, g, w, cont){
+  const ser = g.series; if (!ser || ser.length < 2 || ser[0].label !== 'Top set') return;
+  const plan = seriesDe(e, w), ph0 = k => (plan[k] || plan[plan.length - 1] || {}).ph;
+  const m = metodo(e, w).match(/-\s*(\d+(?:[.,]\d+)?)\s*%/);
+  const t0 = num(ph0(0)), b0 = num(ph0(1));
+  const f = m ? 1 - num(m[1]) / 100 : (t0 && b0 ? b0 / t0 : null);
+  const top = num(ser[0].peso) != null ? num(ser[0].peso) : t0;
+  const inputs = cont ? cont.querySelectorAll('input[aria-label="Kilos"]') : [];
+  for (let k = 1; k < ser.length; k++) {
+    const nuevo = (num(ser[0].peso) == null || !f || top == null) ? ph0(k) : fmt(Math.round(top * f * 2) / 2);
+    ser[k].ph = nuevo;
+    if (inputs[k]) inputs[k].placeholder = nuevo;
+  }
+}
 function tildarSerie(i, si){
   const e = diaData(S.dia).ejercicios[i], g = reg(e, S.semana);
   g.series[si].hecha = !g.series[si].hecha;
