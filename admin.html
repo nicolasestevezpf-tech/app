@@ -103,11 +103,11 @@ const MSGS = ['Inicio de semana','Fin de semana','Recordatorio de cobro','Fin de
 const EST = ['Activo','Pausa','Baja'], SERV = ['Distancia','Distancia + presencial','Personalizado'], MEDIOS = ['Transferencia','Mercado Pago','Efectivo'];
 // Columnas editables de CLIENTES (letra, campo, tipo)
 const CAMPOS = [
-  ['B','Estado','sel',EST],['C','Servicio','sel',SERV],['D','Cuota mensual ($)','num'],['E','Día de cobro','num'],
+  ['B','Estado','sel',EST],['C','Servicio','sel',SERV],['D','Cuota mensual','num'],['Q','Moneda','sel',['ARS','USD']],['E','Día de cobro','num'],
   ['F','Cliente desde','fecha'],['I','Objetivo','txt'],['J','Último check-in','fecha'],['L','WhatsApp (549 + área + número)','tel'],
   ['M','Cómo lo llamo (apodo)','txt'],['G','Planilla actual (link)','url'],['K','Notas','area']
 ];
-const COLS = 'ABCDEFGHIJKLMNOP';
+const COLS = 'ABCDEFGHIJKLMNOPQ';
 
 // ===================== estado =====================
 const S = { vista:'hoy', cli:null, filtro:'Activo', q:'', mes:null, seg:null, segSem:null };
@@ -120,7 +120,8 @@ const SEG = {};          // seguimiento cargado por cliente
 const $ = s => document.querySelector(s);
 const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const plata = v => { const n = Number(String(v || '').replace(/[^\d,-]/g, '').replace(',', '.')); return isFinite(n) ? n : 0; };
-const fmtPlata = n => '$' + Math.round(n).toLocaleString('es-AR');
+const fmtPlata = (n, mon) => (mon === 'USD' ? 'US$ ' : '$') + Math.round(n).toLocaleString('es-AR');
+const monDe = n => { const c = P && P.clientes.find(x => x.v.A === n); return c && c.v.Q === 'USD' ? 'USD' : 'ARS'; };
 const hoyTxt = () => { const d = new Date(); return String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + '/' + d.getFullYear(); };
 const aISO = t => { const m = String(t || '').match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/); return m ? m[3] + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0') : ''; };
 const deISO = t => { const m = String(t || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[3] + '/' + m[2] + '/' + m[1] : ''; };
@@ -191,7 +192,7 @@ const agregar = (id, rango, filas) => api(SH + id + '/values/' + encodeURICompon
 async function cargar(silencioso){
   if (!silencioso) $('#app').innerHTML = `<div class="main"><div class="vacio" style="margin:auto"><span class="cargando"></span><div style="margin-top:10px">Cargando el panel…</div></div></div>`;
   try {
-    const [panel, cli, pagos, plantillas, msgs, app] = await leer(PANEL_ID, ['PANEL!A1:O60', 'CLIENTES!A1:P60', 'PAGOS!A1:G1000', 'MENSAJES!A5:B11', 'MENSAJES!A14:AA60', 'APP!A1:E80']);
+    const [panel, cli, pagos, plantillas, msgs, app] = await leer(PANEL_ID, ['PANEL!A1:O60', 'CLIENTES!A1:Q60', 'PAGOS!A1:G1000', 'MENSAJES!A5:B11', 'MENSAJES!A14:AA60', 'APP!A1:E80']);
     const clientes = cli.slice(1).map((r, i) => ({ fila: i + 2, v: COLS.split('').reduce((o, c, k) => (o[c] = r[k] == null ? '' : String(r[k]), o), {}) })).filter(c => c.v.A);
     const panelFilas = {}; panel.slice(8).forEach(r => { if (r[0]) panelFilas[r[0]] = r; });
     const msgFilas = {}; msgs.slice(1).forEach(r => { if (r[0]) msgFilas[r[0]] = r; });
@@ -260,6 +261,8 @@ function encabezado(titulo, sub, extra){
 function vHoy(){
   const k = P.kpi;
   const kp = [['Clientes activos', k.activos], ['Facturación esperada', k.esperado], ['Cobrado en el mes', k.cobrado], ['Pendiente de cobro', k.pendiente], ['Pagos vencidos', k.vencidos], ['Bloques por terminar', k.bloques], ['Check-ins pendientes', k.checkins]];
+  const usd = P.clientes.filter(c => c.v.B === 'Activo' && c.v.Q === 'USD');
+  if (usd.length) { const esp = usd.reduce((x, c) => x + plata(c.v.D), 0), cob = P.pagos.filter(p => p.clave === P.clave && usd.some(c => c.v.A === p.cliente)).reduce((x, p) => x + plata(p.monto), 0); kp.splice(4, 0, ['Cuotas en dólares', fmtPlata(cob, 'USD') + ' de ' + fmtPlata(esp, 'USD')]); }
   // Mensajes para mandar hoy (calculados por el Panel)
   const hoy = Object.values(P.msgs).filter(r => r[2] && telWa(r[13])).map(r => ({ cli: r[0], tipos: String(r[2]).split(',').map(x => x.trim()).filter(Boolean) }));
   const sinTel = Object.values(P.msgs).filter(r => r[2] && !telWa(r[13])).length;
@@ -310,7 +313,7 @@ function vCliente(){
   const v = c.v, p = P.panel[v.A] || [], a = P.app[v.A], m = P.msgs[v.A];
   const pagos = P.pagos.filter(x => x.cliente === v.A).sort((x, y) => (fecha(y.fecha) || 0) - (fecha(x.fecha) || 0)).slice(0, 8);
   const tel = telWa(v.L), act = ACT[v.A];
-  const datos = [['Semana', p[3] ? p[3] + ' de ' + p[4] : '—'], ['Restan', p[5] || '—'], ['Fin estimado', p[6] || '—'], ['Entrenos esta semana', p[7] ? p[7] + ' de ' + (p[8] || '?') : '—'], ['Cumplimiento', p[9] || '—'], ['Pagado en el mes', (p[11] || '—') + (p[10] ? ' de ' + p[10] : '')]];
+  const datos = [['Semana', p[3] ? p[3] + ' de ' + p[4] : '—'], ['Restan', p[5] || '—'], ['Fin estimado', p[6] || '—'], ['Entrenos esta semana', p[7] ? p[7] + ' de ' + (p[8] || '?') : '—'], ['Cumplimiento', p[9] || '—'], ['Pagado en el mes', (() => { const mo = monDe(c.v.A); if (mo !== 'USD') return (p[11] || '—') + (p[10] ? ' de ' + p[10] : ''); const pg = P.pagos.filter(x => x.cliente === c.v.A && x.clave === P.clave).reduce((a, x) => a + plata(x.monto), 0); return fmtPlata(pg, mo) + ' de ' + fmtPlata(plata(c.v.D), mo); })()]];
   return `<div class="fila" style="gap:8px"><button class="btn sec mini" onclick="ir('clientes')">‹ Clientes</button></div>
     <div class="fila" style="justify-content:space-between;flex-wrap:wrap;gap:12px">
       <div><div class="h1">${esc(v.A)}</div><div class="fila" style="gap:6px;margin-top:6px;flex-wrap:wrap"><span class="chip ${v.B === 'Activo' ? 'ok' : ''}">${esc(v.B)}</span><span class="chip">${esc(v.C)}</span>${estadoPagoChip(v.A)}</div></div>
@@ -407,7 +410,8 @@ function nuevoCliente(){
     <div class="form">
       <label class="f ancho">Nombre y apellido<input class="in" id="nNom"></label>
       <label class="f">Servicio<select class="in" id="nServ">${SERV.map(s => `<option>${s}</option>`).join('')}</select></label>
-      <label class="f">Cuota mensual ($)<input class="in" id="nCuota" inputmode="numeric"></label>
+      <label class="f">Cuota mensual<input class="in" id="nCuota" inputmode="numeric"></label>
+      <label class="f">Moneda<select class="in" id="nMon"><option>ARS</option><option>USD</option></select></label>
       <label class="f">WhatsApp<input class="in" id="nTel" inputmode="tel" placeholder="54 9 11 1234-5678"></label>
       <label class="f">Cómo lo llamo<input class="in" id="nApodo"></label>
       <label class="f ancho">Objetivo<input class="in" id="nObj"></label>
@@ -422,8 +426,8 @@ function nuevoCliente(){
       const link = m.querySelector('#nLink').value.trim();
       if (link && !/^https:\/\/docs\.google\.com\/spreadsheets\/d\//.test(link)) return toast('El link tiene que ser de Google Sheets', true);
       const seg = t => String(t || '').replace(/^[=+\-@]/, "'$&");
-      const fila = [seg(nom), 'Activo', m.querySelector('#nServ').value, String(Number(m.querySelector('#nCuota').value.replace(/\D/g, '')) || ''), '', hoyTxt(), link, 'Nueva', seg(m.querySelector('#nObj').value), '', '', seg(m.querySelector('#nTel').value), seg(m.querySelector('#nApodo').value), '', false];
-      try { await agregar(PANEL_ID, 'CLIENTES!A:O', [fila]); m.remove(); toast('✓ Cliente agregado'); await cargar(true); abrirCliente(nom); }
+      const fila = [seg(nom), 'Activo', m.querySelector('#nServ').value, String(Number(m.querySelector('#nCuota').value.replace(/\D/g, '')) || ''), '', hoyTxt(), link, 'Nueva', seg(m.querySelector('#nObj').value), '', '', seg(m.querySelector('#nTel').value), seg(m.querySelector('#nApodo').value), '', false, '', m.querySelector('#nMon').value];
+      try { await agregar(PANEL_ID, 'CLIENTES!A:Q', [fila]); m.remove(); toast('✓ Cliente agregado'); await cargar(true); abrirCliente(nom); }
       catch (e) { toast('No se pudo agregar: ' + e.message, true); }
     });
 }
@@ -451,21 +455,23 @@ function vPagos(){
   const k = S.mes;
   const activos = P.clientes.filter(c => c.v.B === 'Activo');
   const pagosMes = P.pagos.filter(p => p.clave === k);
-  const filas = activos.map(c => { const cuota = plata(c.v.D), pag = pagosMes.filter(p => p.cliente === c.v.A).reduce((a, p) => a + plata(p.monto), 0); return { c, cuota, pag, debe: Math.max(0, cuota - pag) }; }).sort((a, b) => b.debe - a.debe || a.c.v.A.localeCompare(b.c.v.A));
-  const tot = filas.reduce((a, f) => ({ cuota: a.cuota + f.cuota, pag: a.pag + f.pag, debe: a.debe + f.debe }), { cuota: 0, pag: 0, debe: 0 });
+  const filas = activos.map(c => { const cuota = plata(c.v.D), pag = pagosMes.filter(p => p.cliente === c.v.A).reduce((a, p) => a + plata(p.monto), 0); return { c, mon: monDe(c.v.A), cuota, pag, debe: Math.max(0, cuota - pag) }; }).sort((a, b) => b.debe - a.debe || a.c.v.A.localeCompare(b.c.v.A));
+  const sumar = mo => filas.filter(f => f.mon === mo).reduce((a, f) => ({ cuota: a.cuota + f.cuota, pag: a.pag + f.pag, debe: a.debe + f.debe }), { cuota: 0, pag: 0, debe: 0 });
+  const tot = sumar('ARS'), totU = sumar('USD'), hayU = filas.some(f => f.mon === 'USD');
+  const cobrado = mo => pagosMes.filter(p => monDe(p.cliente) === mo).reduce((a, p) => a + plata(p.monto), 0);
   const otros = pagosMes.filter(p => !activos.find(c => c.v.A === p.cliente));
   const mesAnt = k % 100 === 1 ? k - 89 : k - 1, mesSig = k % 100 === 12 ? k + 89 : k + 1;
   return `${encabezado('Pagos', '', `<button class="btn mini" onclick="registrarPago()">+ Registrar pago</button>`)}
     <div class="fila"><button class="btn sec mini" onclick="S.mes=${mesAnt};render()" aria-label="Mes anterior">‹</button><div class="h2" style="min-width:170px;text-align:center;text-transform:capitalize">${nombreMes(k)}</div><button class="btn sec mini" onclick="S.mes=${mesSig};render()" aria-label="Mes siguiente">›</button></div>
-    <div class="kpis"><div class="card kpi"><div class="sub">Esperado</div><b>${fmtPlata(tot.cuota)}</b></div><div class="card kpi"><div class="sub">Cobrado</div><b style="color:var(--ok)">${fmtPlata(pagosMes.reduce((a, p) => a + plata(p.monto), 0))}</b></div><div class="card kpi"><div class="sub">Falta cobrar</div><b style="color:var(--gold)">${fmtPlata(tot.debe)}</b></div><div class="card kpi"><div class="sub">Pagaron</div><b>${filas.filter(f => !f.debe && f.cuota).length} de ${filas.length}</b></div></div>
+    <div class="kpis"><div class="card kpi"><div class="sub">Esperado</div><b>${fmtPlata(tot.cuota)}</b>${hayU ? `<div class="sub">+ ${fmtPlata(totU.cuota, 'USD')}</div>` : ''}</div><div class="card kpi"><div class="sub">Cobrado</div><b style="color:var(--ok)">${fmtPlata(cobrado('ARS'))}</b>${hayU ? `<div class="sub">+ ${fmtPlata(cobrado('USD'), 'USD')}</div>` : ''}</div><div class="card kpi"><div class="sub">Falta cobrar</div><b style="color:var(--gold)">${fmtPlata(tot.debe)}</b>${hayU ? `<div class="sub">+ ${fmtPlata(totU.debe, 'USD')}</div>` : ''}</div><div class="card kpi"><div class="sub">Pagaron</div><b>${filas.filter(f => !f.debe && f.cuota).length} de ${filas.length}</b></div></div>
     <div class="card" style="padding:6px 8px"><div class="tabla"><table class="cobros">
       <tr><th>Cliente</th><th>Cuota</th><th>Pagado</th><th>Estado</th><th></th></tr>
-      ${filas.map(f => `<tr><td><a href="#" onclick="abrirCliente('${esc(f.c.v.A)}');return false" style="text-decoration:none;font-weight:600">${esc(f.c.v.A)}</a></td><td>${fmtPlata(f.cuota)}</td><td><span class="solo-mob">Pagó </span>${fmtPlata(f.pag)}<span class="solo-mob"> de ${fmtPlata(f.cuota)}</span></td>
-        <td>${!f.cuota ? '<span class="chip">Sin cuota</span>' : !f.debe ? '<span class="chip ok">Pagado</span>' : f.pag ? '<span class="chip warn">Debe ' + fmtPlata(f.debe) + '</span>' : '<span class="chip no">Pendiente</span>'}</td>
+      ${filas.map(f => `<tr><td><a href="#" onclick="abrirCliente('${esc(f.c.v.A)}');return false" style="text-decoration:none;font-weight:600">${esc(f.c.v.A)}</a></td><td>${fmtPlata(f.cuota, f.mon)}</td><td><span class="solo-mob">Pagó </span>${fmtPlata(f.pag, f.mon)}<span class="solo-mob"> de ${fmtPlata(f.cuota, f.mon)}</span></td>
+        <td>${!f.cuota ? '<span class="chip">Sin cuota</span>' : !f.debe ? '<span class="chip ok">Pagado</span>' : f.pag ? '<span class="chip warn">Debe ' + fmtPlata(f.debe, f.mon) + '</span>' : '<span class="chip no">Pendiente</span>'}</td>
         <td style="text-align:right">${f.debe ? `<button class="btn mini" onclick="registrarPago('${esc(f.c.v.A)}',${f.debe},${k})">Cobrar</button>` : ''}</td></tr>`).join('')}
     </table></div></div>
     <div class="card" style="padding:16px;display:flex;flex-direction:column;gap:8px"><div class="h2">Pagos registrados en ${nombreMes(k)}</div>
-      ${pagosMes.length ? `<div class="tabla"><table><tr><th>Fecha</th><th>Cliente</th><th>Monto</th><th>Medio</th><th>Nota</th></tr>${pagosMes.sort((a, b) => (fecha(b.fecha) || 0) - (fecha(a.fecha) || 0)).map(p => `<tr><td>${esc(p.fecha)}</td><td>${esc(p.cliente)}</td><td>${esc(p.monto)}</td><td>${esc(p.medio)}</td><td>${esc(p.nota)}</td></tr>`).join('')}</table></div>` : '<div class="sub">Todavía no hay pagos de este mes.</div>'}
+      ${pagosMes.length ? `<div class="tabla"><table><tr><th>Fecha</th><th>Cliente</th><th>Monto</th><th>Medio</th><th>Nota</th></tr>${pagosMes.sort((a, b) => (fecha(b.fecha) || 0) - (fecha(a.fecha) || 0)).map(p => `<tr><td>${esc(p.fecha)}</td><td>${esc(p.cliente)}</td><td>${fmtPlata(plata(p.monto), monDe(p.cliente))}</td><td>${esc(p.medio)}</td><td>${esc(p.nota)}</td></tr>`).join('')}</table></div>` : '<div class="sub">Todavía no hay pagos de este mes.</div>'}
       ${otros.length ? `<div class="sub">Incluye ${otros.length} pago(s) de clientes que no están activos.</div>` : ''}
     </div>`;
 }
@@ -475,8 +481,8 @@ function registrarPago(n, monto, clave){
   const hoy = new Date(), hoyISO = hoy.getFullYear() + '-' + String(hoy.getMonth() + 1).padStart(2, '0') + '-' + String(hoy.getDate()).padStart(2, '0');
   modal(`<div class="h2">Registrar pago</div>
     <div class="form">
-      <label class="f ancho">Cliente<select class="in" id="pCli">${P.clientes.filter(x => x.v.B !== 'Baja' || x.v.A === n).sort((a, b) => a.v.A.localeCompare(b.v.A)).map(x => `<option ${x.v.A === n ? 'selected' : ''} data-cuota="${plata(x.v.D)}">${esc(x.v.A)}</option>`).join('')}</select></label>
-      <label class="f">Monto ($)<input class="in" id="pMonto" inputmode="numeric" value="${monto || (c ? plata(c.v.D) : '') || ''}"></label>
+      <label class="f ancho">Cliente<select class="in" id="pCli">${P.clientes.filter(x => x.v.B !== 'Baja' || x.v.A === n).sort((a, b) => a.v.A.localeCompare(b.v.A)).map(x => `<option ${x.v.A === n ? 'selected' : ''} data-cuota="${plata(x.v.D)}" data-mon="${x.v.Q === 'USD' ? 'USD' : 'ARS'}">${esc(x.v.A)}</option>`).join('')}</select></label>
+      <label class="f"><span id="pMonLbl">Monto (${c && c.v.Q === 'USD' ? 'US$' : '$'})</span><input class="in" id="pMonto" inputmode="numeric" value="${monto || (c ? plata(c.v.D) : '') || ''}"></label>
       <label class="f">Medio<select class="in" id="pMedio">${MEDIOS.map(x => `<option>${x}</option>`).join('')}</select></label>
       <label class="f">Fecha de pago<input class="in" type="date" id="pFecha" value="${hoyISO}"></label>
       <label class="f">Mes que paga<input class="in" type="month" id="pMes" value="${mesISO}"></label>
@@ -486,7 +492,7 @@ function registrarPago(n, monto, clave){
     m => {
       const sel = m.querySelector('#pCli');
       if (!n) { sel.selectedIndex = -1; m.querySelector('#pMonto').value = ''; }
-      sel.onchange = () => { const o = sel.selectedOptions[0]; if (o) m.querySelector('#pMonto').value = o.dataset.cuota || ''; };
+      sel.onchange = () => { const o = sel.selectedOptions[0]; if (o) { m.querySelector('#pMonto').value = o.dataset.cuota || ''; m.querySelector('#pMonLbl').textContent = 'Monto (' + (o.dataset.mon === 'USD' ? 'US$' : '$') + ')'; } };
       m.querySelector('#pOk').onclick = async () => {
         const cli = sel.value, montoN = Number(m.querySelector('#pMonto').value.replace(/\D/g, '')), mes = m.querySelector('#pMes').value, f = deISO(m.querySelector('#pFecha').value);
         if (!cli) return toast('Elegí el cliente', true);
