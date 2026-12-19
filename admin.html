@@ -196,7 +196,7 @@ async function cargar(silencioso){
     const clientes = cli.slice(1).map((r, i) => ({ fila: i + 2, v: COLS.split('').reduce((o, c, k) => (o[c] = r[k] == null ? '' : String(r[k]), o), {}) })).filter(c => c.v.A);
     const panelFilas = {}; panel.slice(8).forEach(r => { if (r[0]) panelFilas[r[0]] = r; });
     const msgFilas = {}; msgs.slice(1).forEach(r => { if (r[0]) msgFilas[r[0]] = r; });
-    const appFilas = {}; app.slice(1).forEach(r => { if (r[0]) appFilas[r[0]] = { token: r[1] || '', planilla: r[2] || '', link: r[3] || '', datos: r[4] || '' }; });
+    const appFilas = {}; app.slice(1).forEach((r, i) => { if (r[0]) appFilas[r[0]] = { fila: i + 2, token: r[1] || '', planilla: r[2] || '', link: r[3] || '', datos: r[4] || '' }; });
     P = {
       mesTxt: (panel[1] || [])[2] || '', clave: Number((panel[2] || [])[2]) || claveMes(new Date()),
       kpi: { activos: (panel[5] || [])[0], esperado: (panel[5] || [])[2], cobrado: (panel[5] || [])[4], pendiente: (panel[5] || [])[6], vencidos: (panel[5] || [])[8], bloques: (panel[5] || [])[10], checkins: (panel[5] || [])[12] },
@@ -528,9 +528,31 @@ async function cargarSeg(n){
     const plan = JSON.parse(txt);
     const notas = {}; const lista = [];
     reg.forEach(r => { const k = r[0] + '|' + r[1] + '|' + r[2]; if (r[7]) notas[k] = r[7]; lista.push({ w: +r[0], d: +r[1], fila: +r[2], hecho: r[3] === 'TRUE', no: r[10] === 'NO', com: r[7] || '', cuando: fechaHora(r[8]) }); });
-    SEG[n] = { plan, notas, lista };
+    const pid = idPlanilla(c), opc = r => pid ? leer(pid, [r]).then(x => x[0]).catch(() => []) : Promise.resolve([]);
+    const [ses, np] = await Promise.all([opc('APP_SESIONES!A2:N400'), opc('NOTAS_PROFE!A2:C400')]);
+    const sesiones = {}; ses.forEach(r => { if (r[0] && r[1]) sesiones[+r[0] + '|' + +r[1]] = r; });
+    const notasProfe = {}; np.forEach((r, i) => { if (r[1]) notasProfe[(+r[0] || 0) + '|' + +r[1]] = { fila: i + 2, txt: r[2] || '' }; });
+    SEG[n] = { plan, notas, lista, sesiones, notasProfe, filasNP: np.length };
   } catch (e) { SEG[n] = { error: e.message }; }
   if (S.vista === 'seg' && S.seg === n) render();
+}
+// Nota del profe: hoja NOTAS_PROFE de la planilla (Semana | Día | Texto). La app la ve en ~1 minuto.
+async function guardarNotaProfe(w, dia){
+  const n = S.seg, c = cliente(n), a = P.app[n], d = SEG[n], id = idPlanilla(c), el = $('#np-' + dia);
+  if (!id || !d || !el) return;
+  const txt = el.value.trim().replace(/^[=+\-@]/, "'$&").slice(0, 300);
+  try {
+    if (!d.filasNP && !Object.keys(d.notasProfe || {}).length) {
+      try { await api(SH + id + ':batchUpdate', { method: 'POST', body: JSON.stringify({ requests: [{ addSheet: { properties: { title: 'NOTAS_PROFE' } } }] }) }); } catch (e) { if (!/already exists|ya existe/i.test(e.message)) throw e; }
+      await escribir(id, [['NOTAS_PROFE!A1:C1', [['Semana (vacío = todas)', 'Día', 'Nota para el alumno']]]]);
+    }
+    const ex = d.notasProfe[w + '|' + dia];
+    if (ex) await escribir(id, [['NOTAS_PROFE!C' + ex.fila, [[txt]]]]);
+    else await agregar(id, 'NOTAS_PROFE!A:C', [[w, dia, txt]]);
+    if (a && a.fila) await escribir(PANEL_ID, [['APP!F1', [['Republicar (admin)']]], ['APP!F' + a.fila, [[Date.now()]]]]);
+    toast(txt ? '✓ Nota guardada: el alumno la ve en un minuto' : 'Nota borrada');
+    delete SEG[n]; render();
+  } catch (e) { toast('No se pudo guardar: ' + e.message, true); }
 }
 function segDetalle(d){
   const D = d.plan, sems = D.semanas || 6;
@@ -549,8 +571,17 @@ function segDetalle(d){
           ${com ? `<div style="font-size:13px;color:${g.estado === 'no' ? 'var(--no)' : 'var(--gold)'};margin-top:4px">💬 ${esc(com)}</div>` : ''}</div></div>`;
     }).join('');
     const hechos = dd.ejercicios.filter(e => ((e.registro || {})[w] || {}).hecho).length;
+    const se = (d.sesiones || {})[w + '|' + dd.n], np = (d.notasProfe || {})[w + '|' + dd.n] || (d.notasProfe || {})['0|' + dd.n];
+    const c5 = v => v >= 4 ? 'var(--ok)' : v >= 3 ? 'var(--gold)' : 'var(--no)';
+    const encTxt = se && se[2] ? `<div style="font-size:13px;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center"><b style="color:${c5(+String(se[8]).replace(',', '.'))}">Llegó ${esc(se[8])}/5</b><span class="sub">Sueño ${esc(se[3])} · Energía ${esc(se[4])} · Ánimo ${esc(se[5])} · Estrés ${esc(se[6])} · Dolor ${esc(se[7])}</span></div>` : '';
+    const ciTxt = se && se[10] ? `<div style="font-size:13px"><b>RPE ${esc(se[10])}</b>${se[11] ? ' · ' + esc(se[11]) + ' min · carga ' + esc(se[12]) : ''}</div>${se[13] ? `<div style="font-size:13px;color:var(--gold)">💬 ${esc(se[13])}</div>` : ''}` : '';
     return `<div class="card" style="padding:14px 16px"><div class="fila" style="justify-content:space-between"><div class="h2">Día ${dd.n}</div>
-      ${dd.hechos[w - 1] ? '<span class="chip ok">Día completado</span>' : `<span class="chip">${hechos} de ${dd.ejercicios.length}</span>`}</div>${ejs}</div>`;
+      ${dd.hechos[w - 1] ? '<span class="chip ok">Día completado</span>' : `<span class="chip">${hechos} de ${dd.ejercicios.length}</span>`}</div>
+      ${encTxt || ciTxt ? `<div style="display:flex;flex-direction:column;gap:4px;margin-top:10px;padding:10px 12px;border-radius:12px;background:var(--bg)">${encTxt}${ciTxt}</div>` : ''}
+      <details style="margin-top:10px" ${np && np.txt ? 'open' : ''}><summary style="cursor:pointer;font-size:13px;font-weight:600;color:var(--sub);min-height:32px;display:flex;align-items:center">Nota para el alumno ${np && np.txt ? '✓' : ''}</summary>
+        <div style="display:flex;flex-direction:column;gap:6px;margin-top:6px"><textarea class="in" id="np-${dd.n}" maxlength="300" placeholder="Ej: hoy priorizá la sentadilla" style="min-height:64px">${esc(np ? np.txt : '')}</textarea>
+        <button class="btn mini" style="align-self:flex-end" onclick="guardarNotaProfe(${w},${dd.n})">Guardar nota</button></div></details>
+      ${ejs}</div>`;
   }).join('');
   return `<div class="fila" style="flex-wrap:wrap;justify-content:space-between">
       <div class="tabs">${Array.from({ length: sems }, (_, i) => i + 1).map(k => `<button class="${k === w ? 'on' : ''}" onclick="S.segSem=${k};render()">Sem ${k}${k === wAct ? ' •' : ''}</button>`).join('')}</div>
